@@ -1590,6 +1590,26 @@ document.getElementById('logoutBtn').addEventListener('click', ()=>{
   document.getElementById('splash').style.display = 'flex';
 });
 
+// 앱을 켜 둔 채 날짜가 바뀌거나(자정), 신청 시작·마감 시각이 지나면 D-day·신청 상태가 옛날 값으로 남지 않게 목록을 다시 그림
+// (폰에서 앱을 백그라운드에 두었다가 다음 날 다시 열 때도 화면으로 돌아오는 순간 확인)
+function clockSig_(){
+  const n=new Date(), parts=[`${n.getFullYear()}-${n.getMonth()}-${n.getDate()}`];
+  (state.races||[]).forEach(r=>{ const sc=r && r.eventSchedules; if(sc && typeof sc==='object') Object.keys(sc).forEach(k=>parts.push(computeApplyStatus_(sc[k])||'')); });
+  return parts.join('|');
+}
+let CLOCK_SIG_=null;
+function clockCheck_(){
+  try{
+    if(!state.user || document.getElementById('shell').style.display==='none' || document.hidden) return;
+    const sig=clockSig_(); if(CLOCK_SIG_===null){ CLOCK_SIG_=sig; return; }
+    if(sig!==CLOCK_SIG_){ CLOCK_SIG_=sig; renderMine(); renderRaces(); }
+  }catch(e){}
+}
+setInterval(clockCheck_, 30000);
+document.addEventListener('visibilitychange', clockCheck_);
+window.addEventListener('pageshow', clockCheck_);
+window.addEventListener('focus', clockCheck_);
+
 function enterApp(){
   document.getElementById('splash').style.display = 'none';
   document.getElementById('shell').style.display = 'flex';
@@ -1597,6 +1617,7 @@ function enterApp(){
   updateAdminUI();
   renderMine();
   renderRaces();
+  CLOCK_SIG_=clockSig_();
 }
 
 function updateAdminUI(){
