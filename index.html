@@ -378,6 +378,11 @@
   .btn-ghost{background:#fff; color:var(--ink); border:1.5px solid var(--mist) !important;}
   .btn-danger-text{background:none !important; color:var(--clay); text-decoration:underline; font-size:13px !important; font-weight:500 !important; padding:8px !important; flex:0 0 auto !important;}
   .modal-close{position:absolute; top:14px; right:16px; background:none; border:none; font-size:22px; color:#a39d94; cursor:pointer;}
+  /* 주소 공유: 헤더 아이콘 · 첫 화면 버튼 · 대회 상세/기록 보기 창 */
+  header.top button.share-ic{background:none; border:1px solid rgba(255,255,255,0.25); color:#fff; border-radius:8px; width:32px; height:30px; padding:0; display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0;}
+  #splash .share-link{display:inline-flex; align-items:center; gap:6px; margin-top:22px; padding:9px 14px; border-radius:20px; border:1px solid rgba(255,255,255,.35); background:rgba(255,255,255,.08); color:#fff; font-size:13px; font-weight:600; cursor:pointer;}
+  .modal-share{position:absolute; top:16px; right:52px; width:30px; height:30px; padding:0; border-radius:50%; border:1px solid var(--mist,#E4E2DC); background:#fff; color:#6b6660; display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:2;}
+  #raceOverlay h2#raceTitle, #trackOverlay h2#trkTitle{padding-right:76px;}
   .modal-wrap{position:relative;}
 
   .lock-banner{display:flex; align-items:center; gap:8px; background:#FFF6E0; border:1px solid var(--lane); color:#8a6200; padding:9px 12px; border-radius:9px; font-size:13px; margin-bottom:12px;}
@@ -967,6 +972,7 @@
     <input id="nameInput" type="text" placeholder="이름 직접 입력" style="display:none;">
     <button class="primary" id="enterBtn">입장하기</button>
     <button class="toggle-link" id="toggleInputMode">명단에 없으신가요? 직접 입력</button>
+    <button class="share-link" id="shareAppBtn" type="button"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 12.5V3M6.5 6.2 10 2.8l3.5 3.4M5 9.5H4.2A1.2 1.2 0 0 0 3 10.7v5.1A1.2 1.2 0 0 0 4.2 17h11.6a1.2 1.2 0 0 0 1.2-1.2v-5.1a1.2 1.2 0 0 0-1.2-1.2H15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>앱 주소 공유</button>
   </div>
 
   <div id="shell">
@@ -977,6 +983,7 @@
       </div>
       <button class="admin-add-btn" id="adminAddRaceBtn" type="button" style="display:none;">➕ 대회 추가</button>
       <button class="master-btn" id="memberMgrBtn" type="button" style="display:none;">👥 회원 관리</button>
+      <button class="share-ic" id="shareViewBtn" type="button" aria-label="지금 화면 주소 공유" title="지금 화면 주소 공유"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 12.5V3M6.5 6.2 10 2.8l3.5 3.4M5 9.5H4.2A1.2 1.2 0 0 0 3 10.7v5.1A1.2 1.2 0 0 0 4.2 17h11.6a1.2 1.2 0 0 0 1.2-1.2v-5.1a1.2 1.2 0 0 0-1.2-1.2H15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button class="logout" id="logoutBtn">로그아웃</button>
     </header>
     <div class="today-bar" id="todayBar" hidden></div>   <!-- 대회 당일: 오늘 대회 기록 보기 바로가기 -->
@@ -1419,6 +1426,7 @@
 <!-- 대회 상세 / 참가자 모달 -->
 <div class="overlay" id="raceOverlay">
   <div class="modal modal-wrap">
+    <button class="modal-share" type="button" data-share="race" aria-label="이 대회 화면 주소 공유" title="이 대회 화면 주소 공유"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 12.5V3M6.5 6.2 10 2.8l3.5 3.4M5 9.5H4.2A1.2 1.2 0 0 0 3 10.7v5.1A1.2 1.2 0 0 0 4.2 17h11.6a1.2 1.2 0 0 0 1.2-1.2v-5.1a1.2 1.2 0 0 0-1.2-1.2H15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button class="modal-close" data-close="raceOverlay">✕</button>
     <h2 id="raceTitle">대회명</h2>
     <div class="sub" id="raceSub"></div>
@@ -1652,6 +1660,7 @@
 <!-- 📊 기록 보기 (대회 당일부터) -->
 <div class="overlay" id="trackOverlay">
   <div class="modal modal-wrap">
+    <button class="modal-share" type="button" data-share="track" aria-label="이 기록 보기 주소 공유" title="이 기록 보기 주소 공유"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 12.5V3M6.5 6.2 10 2.8l3.5 3.4M5 9.5H4.2A1.2 1.2 0 0 0 3 10.7v5.1A1.2 1.2 0 0 0 4.2 17h11.6a1.2 1.2 0 0 0 1.2-1.2v-5.1a1.2 1.2 0 0 0-1.2-1.2H15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <button class="modal-close" data-close="trackOverlay">✕</button>
     <h2 id="trkTitle">기록 보기</h2>
     <div class="trk-switch" id="trkSwitch" hidden></div>   <!-- 오늘 대회가 여러 개면 바로 바꾸기 -->
@@ -2180,6 +2189,47 @@ document.addEventListener('visibilitychange', clockCheck_);
 window.addEventListener('pageshow', clockCheck_);
 window.addEventListener('focus', clockCheck_);
 
+// ===== 주소 공유와 바로가기 =====
+// 헤더 아이콘은 지금 보고 있는 화면(대회 전체 / 내 대회의 참가 정보·기록 보기·종합 분석·훈련 계획) 주소를,
+// 대회 상세·기록 보기 창의 아이콘은 그 대회 화면 주소를 공유. 받은 사람은 이름을 고르고 들어오면 바로 그 화면이 열림
+const APP_URL_ = location.origin + location.pathname.replace(/index\.html$/,'');
+function currentViewLink_(){
+  if(document.getElementById('trackOverlay').classList.contains('show') && window.trkCurrentRaceId_ && window.trkCurrentRaceId_()){
+    const r=state.races.find(x=>x.id===window.trkCurrentRaceId_()); return {hash:'track='+encodeURIComponent(r.id), title:`${r.raceName} 기록 보기`}; }
+  if(document.getElementById('raceOverlay').classList.contains('show') && state.activeRace){ const r=state.activeRace; return {hash:'race='+encodeURIComponent(r.id), title:`${r.raceName} 대회 정보`}; }
+  if(state.tab==='races') return {hash:'tab=races', title:'대회 전체'};
+  const sub = typeof mineSubTab!=='undefined' ? mineSubTab : 'list';
+  const v = sub==='chart' ? (recSub_==='ana'?'ana':'chart') : sub;
+  return {hash:'mine='+v, title:{list:'내 대회 참가 정보', chart:'내 대회 기록 보기', ana:'내 대회 종합 분석', plan:'내 대회 훈련 계획'}[v]||'내 대회'};
+}
+async function shareLink_(url, title){
+  const text=`SIO 대회 현황 · ${title}`;
+  if(navigator.share){ try{ await navigator.share({title:text, text, url}); return; }catch(e){ if(e && e.name==='AbortError') return; } }
+  try{ await navigator.clipboard.writeText(url); toast('주소를 복사했어요'); }
+  catch(e){ window.prompt('아래 주소를 복사하세요', url); }
+}
+document.getElementById('shareAppBtn').addEventListener('click', ()=>shareLink_(APP_URL_, '앱 주소'));
+document.getElementById('shareViewBtn').addEventListener('click', ()=>{ const v=currentViewLink_(); shareLink_(APP_URL_+'#'+v.hash, v.title); });
+document.querySelectorAll('.modal-share').forEach(b=>b.addEventListener('click', ()=>{ const v=currentViewLink_(); shareLink_(APP_URL_+'#'+v.hash, v.title); }));
+// 받은 주소(#...)로 들어오면: 입장한 뒤 그 화면을 열고 주소창의 #은 지움
+let PENDING_LINK_ = location.hash.length>1 ? location.hash.slice(1) : '';
+function applyDeepLink_(){
+  const h=PENDING_LINK_; if(!h) return; PENDING_LINK_='';
+  try{ history.replaceState(history.state, '', location.pathname+location.search); }catch(e){}
+  const q=new URLSearchParams(h), click=sel=>{ const el=document.querySelector(sel); if(el) el.click(); };
+  if(q.get('tab')==='races'){ click('.tab-btn[data-tab="races"]'); return; }
+  const race=q.get('race')||q.get('track');
+  if(race){
+    if(!state.races.some(r=>r.id===race)){ toast('공유받은 대회를 찾지 못했어요'); return; }
+    if(q.get('track') && window.openRecordView_) window.openRecordView_(race); else openRaceModal(race);
+    return;
+  }
+  const m=q.get('mine'); if(m){ click('.tab-btn[data-tab="mine"]');
+    if(m==='ana'||m==='chart'){ recSub_=m==='ana'?'ana':'trend'; try{ localStorage.setItem('sio-rec-sub', recSub_); }catch(_){} click('#mineSubTabToggle [data-subtab="chart"]'); }
+    else if(m==='plan'||m==='list') click(`#mineSubTabToggle [data-subtab="${m}"]`); }
+}
+window.addEventListener('hashchange', ()=>{ if(location.hash.length>1){ PENDING_LINK_=location.hash.slice(1); if(state.user && document.getElementById('shell').style.display!=='none') applyDeepLink_(); } });
+
 function enterApp(){
   document.getElementById('splash').style.display = 'none';
   document.getElementById('shell').style.display = 'flex';
@@ -2188,6 +2238,7 @@ function enterApp(){
   renderMine();
   renderRaces();
   CLOCK_SIG_=clockSig_();
+  setTimeout(applyDeepLink_, 0);
 }
 
 function updateAdminUI(){
@@ -6634,6 +6685,7 @@ if('serviceWorker' in navigator){
 
   // 외부(대회 상세 버튼)에서 부름
   window.openRecordView_ = function(raceId){ startRace(raceId, false); };
+  window.trkCurrentRaceId_ = ()=>RACE && RACE.id;
 })();
 
 </script>
