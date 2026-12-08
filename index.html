@@ -750,7 +750,9 @@
   .tp .view-seg button.on{background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(0,0,0,.12);}
   /* 페이스 계산기 떠 있는 버튼 */
   
-  .tp .calc-fab{position:fixed; top:calc(12px + env(safe-area-inset-top,0px)); right:max(12px, calc(env(safe-area-inset-right,0px) + 12px)); z-index:40; display:flex; align-items:center; gap:6px; padding:9px 13px; border-radius:22px; border:0; background:var(--navy); color:#fff; font:700 13px var(--f-body); box-shadow:0 4px 14px rgba(27,42,65,.35); cursor:pointer;}
+  #minePlanView{position:relative;}
+  .tp .calc-fab.fixed{position:fixed; top:calc(10px + env(safe-area-inset-top,0px));}
+  .tp .calc-fab{position:absolute; top:0; right:0; z-index:40; display:flex; align-items:center; gap:6px; padding:9px 13px; border-radius:22px; border:0; background:var(--navy); color:#fff; font:700 13px var(--f-body); box-shadow:0 4px 14px rgba(27,42,65,.35); cursor:pointer;}
   .tp .calc-fab svg{width:16px; height:16px;}
   /* 페이스 계산기 창 */
   
@@ -7208,8 +7210,16 @@ async function tpEnter(){
 }
 window.tpEnter=tpEnter;
 // 페이스 계산기 버튼: 위쪽 헤더 아래에 떠 있음 (헤더가 스크롤로 사라지면 화면 맨 위로)
-function positionFab(){ const h=document.querySelector('header.top'), fab=$('calcFab'); if(!fab) return; const b=h?h.getBoundingClientRect().bottom:0; fab.style.top=Math.max(10,b+10)+'px'; }
-window.addEventListener('scroll',positionFab,{passive:true}); window.addEventListener('resize',positionFab);
+// 페이스 계산기 버튼: 헤더가 보이는 동안은 헤더 아래 제자리(페이지와 같이 움직임, 스크롤마다 다시 계산하지 않아 부드러움)
+// 헤더가 화면 위로 완전히 사라지는 순간에만 화면 맨 위 고정으로 바꿈 → 바뀌는 순간 위치가 같아서 끊김 없음
+function positionFab(){
+  const h=document.querySelector('header.top'), fab=$('calcFab'), view=$('minePlanView'); if(!fab||!view||view.offsetParent===null) return;
+  const hb=h?h.getBoundingClientRect().bottom:0, vr=view.getBoundingClientRect();
+  if(hb>0){ fab.classList.remove('fixed'); fab.style.top=(hb+10-vr.top)+'px'; fab.style.right='0px'; }
+  else { fab.classList.add('fixed'); fab.style.top=''; fab.style.right=Math.max(12, window.innerWidth-vr.right)+'px'; }
+}
+(function(){ const h=document.querySelector('header.top'); if(h && window.IntersectionObserver) new IntersectionObserver(()=>positionFab(),{threshold:[0,0.01]}).observe(h); else window.addEventListener('scroll',positionFab,{passive:true}); })();
+window.addEventListener('resize',positionFab);
 
 })();
 </script>
