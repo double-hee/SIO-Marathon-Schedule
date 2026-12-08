@@ -1822,6 +1822,9 @@ function isAdmin_(){ return isMaster_() || state.admins.includes(state.user); }
 function saveLastName(name){
   try{ localStorage.setItem('sio_last_name', name); }catch(e){}
 }
+// 로그인 유지: 입장하면 이 기기에 기억해 두고 다음부터 바로 입장. 로그아웃하거나 인터넷 기록(사이트 데이터)을 지우면 풀림
+function setAutoLogin_(name){ try{ if(name) localStorage.setItem('sio_auto_login', name); else localStorage.removeItem('sio_auto_login'); }catch(e){} }
+function getAutoLogin_(){ try{ return localStorage.getItem('sio_auto_login') || ''; }catch(e){ return ''; } }
 function getLastName(){
   try{ return localStorage.getItem('sio_last_name') || ''; }catch(e){ return ''; }
 }
@@ -2108,6 +2111,10 @@ async function loadAll(background){
     state.inactiveMembers = data.inactiveMembers || [];
     state.admins = data.admins || [];
     saveCachedData();
+    // 로그인 유지 중인데 최신 명단에서 이름이 없어졌으면(삭제됨) 첫 화면으로
+    if(state.user && getAutoLogin_()===state.user && !state.members.includes(state.user) && !(state.inactiveMembers||[]).includes(state.user)){
+      setAutoLogin_(''); state.user=null; document.getElementById('shell').style.display='none'; document.getElementById('splash').style.display='flex'; populateNameSelect(); return;
+    }
     if(state.user){
       updateAdminUI();
       renderMine(); renderRaces();
@@ -2138,6 +2145,12 @@ function populateNameSelect(){
       document.getElementById('nameInput').value = lastName;
     }
   }
+  // 로그인 유지: 기억된 이름이 아직 회원 명단에 있으면 바로 입장 (삭제된 이름이면 기억을 지우고 첫 화면)
+  const auto = getAutoLogin_();
+  if(auto && !state.user){
+    if(state.members.includes(auto) || (state.inactiveMembers||[]).includes(auto)){ state.user = auto; enterApp(); }
+    else setAutoLogin_('');
+  }
 }
 /* ================= 로그인 ================= */
 document.getElementById('toggleInputMode').addEventListener('click', ()=>{
@@ -2156,6 +2169,7 @@ document.getElementById('enterBtn').addEventListener('click', async ()=>{
   if(!name){ toast('이름을 입력해주세요'); return; }
   state.user = name;
   saveLastName(name);
+  setAutoLogin_(name);
   if(!state.members.includes(name)){
     await apiPost('addMember', {name});
     state.members.push(name);
@@ -2165,6 +2179,7 @@ document.getElementById('enterBtn').addEventListener('click', async ()=>{
 
 document.getElementById('logoutBtn').addEventListener('click', ()=>{
   state.user = null;
+  setAutoLogin_('');   // 로그아웃하면 다음엔 이름을 다시 고름
   document.getElementById('shell').style.display = 'none';
   document.getElementById('splash').style.display = 'flex';
 });
@@ -4207,7 +4222,7 @@ document.getElementById('maSubmit').addEventListener('click', async ()=>{
   btn.disabled = false; btn.textContent = label;
   if(!res.ok){ toast(res.error || '처리하지 못했어요'); return; }
   if(a.kind === 'rename' && a.name === state.user){
-    state.user = res.to; saveLastName(res.to);
+    state.user = res.to; saveLastName(res.to); if(getAutoLogin_()) setAutoLogin_(res.to);
     document.getElementById('whoName').textContent = res.to;
   }
   applyMemberSnapshot_(res);
