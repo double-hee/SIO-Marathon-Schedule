@@ -2213,7 +2213,7 @@ let mineSearchQuery = '';
 function populateMineYearFilter(){
   const sel = document.getElementById('mineYearFilter');
   const currentYear = new Date().getFullYear();
-  if(mineYearFilter === null) mineYearFilter = String(currentYear); // 기본값: 올해
+  if(mineYearFilter === null) mineYearFilter = 'all'; // 기본값: 전체 연도
 
   const myAllEntries = state.entries.filter(isMineEntry_);
   const years = new Set(
@@ -2670,7 +2670,7 @@ let racesSearchQuery = '';
 function populateRacesYearFilter(){
   const sel = document.getElementById('racesYearFilter');
   const currentYear = new Date().getFullYear();
-  if(racesYearFilter === null) racesYearFilter = String(currentYear); // 기본값: 올해
+  if(racesYearFilter === null) racesYearFilter = 'all'; // 기본값: 전체 연도
 
   const years = new Set(
     state.races.map(r=>{ const d = new Date(r.raceDate); return isNaN(d) ? null : d.getFullYear(); }).filter(Boolean)
