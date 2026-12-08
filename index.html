@@ -6923,7 +6923,9 @@ function renderLog(){
 }
 
 // ===================== 제미나이 (회원 각자 키, 이 기기에만 저장) =====================
-const MODELS=[['gemini-2.5-flash','Gemini 2.5 Flash (무료 한도 넉넉, 추천)'],['gemini-2.5-pro','Gemini 2.5 Pro (더 꼼꼼, 무료 한도 적음)']];
+const MODELS=[['gemini-3.5-flash-lite','Gemini 3.5 Flash-Lite (빠르고 무료 한도 넉넉, 추천)'],['gemini-3.6-flash','Gemini 3.6 Flash (더 꼼꼼, 무료 한도 적음)']];
+// 저장된 모델: 예전 값(gemini-2.5-flash 등)이거나 구글이 내린 모델이면 자동으로 바뀐 값을 씀
+function gemModel(){ const m=LS.get(KEY_MODEL,''); return (!m||/^gemini-2\.5-/.test(m))?MODELS[0][0]:m; }
 function gemKey(){ return LS.get(KEY_GEM,''); }
 // 관리자 키: 내 키가 없을 때 크루 공용 키를 회원마다 하루 2번까지. 실제 앱에서는 Apps Script가 이름·날짜별로 세고 막음 (여기선 흉내)
 const ADMIN_DAILY=2;
@@ -6935,28 +6937,39 @@ function renderAiState(){ const k=gemKey(), left=adminLeft();
   $('aiRun').disabled=false; $('aiRun').textContent = k||left ? 'AI 분석 받기' : '오늘 관리자 키 다 씀 · 내 키 넣기';
   const q=$('aiQuota'); if(q) q.innerHTML = k ? '내 제미나이 키로 분석해요. 횟수 제한은 구글 무료 한도만큼이에요.' : `내 키가 없어서 <b>관리자 키</b>로 분석해요. 크루 전체가 나눠 쓰는 키라 <b>한 사람당 하루 ${ADMIN_DAILY}번</b>까지예요. 더 쓰려면 <b>키 설정</b>에서 내 키를 넣어 주세요.`; }
 $('aiKeyBtn').onclick=openKeySheet;
-function openKeySheet(){ const k=gemKey(), m=LS.get(KEY_MODEL,MODELS[0][0]);
+function openKeySheet(){ const k=gemKey(), m=gemModel();
   sheet(`<div class="sheet-h"><h3>제미나이 AI 연결</h3><button class="x" type="button" id="sX" aria-label="닫기">✕</button></div>
     <div class="key-box"><h4>관리자 키 (기본)</h4><div class="sub">아무 설정 없이 쓸 수 있어요. 크루 전체가 나눠 쓰는 무료 키라 <b>한 사람당 하루 ${ADMIN_DAILY}번</b>까지만 돼요. 오늘 남은 횟수: <b>${adminLeft()}번</b> (자정에 다시 채워져요)</div></div>
     <div class="key-box"><h4>내 키 (횟수 걱정 없이)</h4>
     <ol class="steps"><li>내 구글 계정으로 <b class="mono">aistudio.google.com/apikey</b> 접속</li><li><b>Create API key</b>(API 키 만들기) → 프로젝트는 아무거나 → 키 복사</li><li>아래 칸에 붙여넣고 <b>연결 확인</b> → <b>저장</b></li></ol>
     <p class="sub" style="margin:0">무료 등급으로 충분하고 카드 등록은 필요 없어요. 키는 <b>이 폰(브라우저)에만</b> 저장되고 크루 시트나 관리자에게 보내지 않아요. 다른 기기에서는 다시 넣어야 해요. 내 키가 있으면 관리자 키 대신 내 키를 써요.</p></div>
     <div class="field"><label class="lb" for="kIn">API 키</label><input class="in mono" id="kIn" value="${esc(k)}" placeholder="AIza..." autocomplete="off" spellcheck="false"></div>
-    <div class="field"><label class="lb" for="kModel">모델</label><select class="in" id="kModel">${MODELS.map(([v,l])=>`<option value="${v}" ${m===v?'selected':''}>${l}</option>`).join('')}</select></div>
+    <div class="field"><label class="lb" for="kModel">모델</label><select class="in" id="kModel">${(MODELS.some(([v])=>v===m)?MODELS:[...MODELS,[m,m+' (자동으로 바뀐 모델)']]).map(([v,l])=>`<option value="${v}" ${m===v?'selected':''}>${l}</option>`).join('')}</select></div>
     <div id="kMsg"></div>
     <div class="acts">${k?'<button class="btn" type="button" id="kDel">연결 끊기</button>':''}<button class="btn" type="button" id="kTest">연결 확인</button><button class="btn pri" type="button" id="kSave">저장</button></div>`,()=>{
     $('kSave').onclick=()=>{ LS.set(KEY_GEM,$('kIn').value.trim()); LS.set(KEY_MODEL,$('kModel').value); closeSheet(); renderAiState(); toast('저장했어요'); };
     $('kTest').onclick=async()=>{ $('kMsg').innerHTML='<div class="sub">확인하는 중…</div>'; try{ await gemini('한 단어로 답해: 확인', $('kIn').value.trim(), $('kModel').value, false); $('kMsg').innerHTML='<div class="sub" style="color:var(--green);font-weight:700">연결됐어요</div>'; }catch(e){ $('kMsg').innerHTML=`<div class="ai-err">${esc(e.message)}</div>`; } };
     $('sX').onclick=closeSheet;
     if($('kDel')) $('kDel').onclick=()=>{ LS.set(KEY_GEM,''); closeSheet(); renderAiState(); toast('연결을 끊었어요'); }; }); }
-async function gemini(prompt, key, model, json=true){
+// 모델이 내려가 없어졌다는 답(404 등)이면: 오류 안내에 적힌 새 모델 → 내 키로 쓸 수 있는 모델 목록에서 고른 Flash 모델 순으로 한 번 다시 시도하고, 성공하면 그 모델을 기억
+async function pickLiveModel(key, failed, msg){
+  const sug=(String(msg).match(/models\/(gemini-[\w.-]+)/g)||[]).map(x=>x.replace('models/','')).filter(x=>x!==failed);
+  if(sug.length) return sug[0];
+  try{ const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=200',{headers:{'x-goog-api-key':key}}); const b=await r.json();
+    const ok=(b.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace('models/','')).filter(n=>/^gemini-[\d.]+-flash(-lite)?$/.test(n)&&n!==failed);
+    const ver=n=>parseFloat((n.match(/gemini-([\d.]+)/)||[])[1])||0; ok.sort((a,b)=>ver(b)-ver(a)||(/lite/.test(b)?1:0)-(/lite/.test(a)?1:0)); return ok[0]||null; }catch(e){ return null; }
+}
+async function gemini(prompt, key, model, json=true, retried=false){
   if(!key) throw new Error('키가 없어요. 키 설정에서 넣어 주세요.');
   let res;
   try{ res=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
       body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}], generationConfig:Object.assign({temperature:.4}, json?{responseMimeType:'application/json'}:{})})}); }
   catch(e){ const err=new Error('구글에 연결하지 못했어요. 인터넷 연결을 확인해 주세요. '); err.blocked=true; throw err; }
   const body=await res.json().catch(()=>({}));
-  if(!res.ok){ const m=(body.error&&body.error.message)||''; if(res.status===400&&/API key/i.test(m)) throw new Error('키가 맞지 않아요. 다시 복사해 넣어 주세요.'); if(res.status===429) throw new Error('오늘 무료 사용 한도를 넘었어요. 잠시 뒤 다시 해 주세요.'); throw new Error(`제미나이 오류 (${res.status}) ${m.slice(0,160)}`); }
+  if(!res.ok){ const m=(body.error&&body.error.message)||'';
+    if(!retried && (res.status===404 || /no longer available|not found|is not supported/i.test(m))){ const alt=await pickLiveModel(key, model, m);
+      if(alt){ const out=await gemini(prompt, key, alt, json, true); LS.set(KEY_MODEL, alt); toast(`제미나이 모델을 ${alt}(으)로 바꿨어요`); return out; } }
+    if(res.status===400&&/API key/i.test(m)) throw new Error('키가 맞지 않아요. 다시 복사해 넣어 주세요.'); if(res.status===429) throw new Error('오늘 무료 사용 한도를 넘었어요. 잠시 뒤 다시 해 주세요.'); throw new Error(`제미나이 오류 (${res.status}) ${m.slice(0,160)}`); }
   const text=(((body.candidates||[])[0]||{}).content||{}).parts?.map(p=>p.text||'').join('')||'';
   return json?JSON.parse(text.replace(/^```json|```$/g,'').trim()):text;
 }
@@ -6992,7 +7005,7 @@ async function adminGemini(prompt){
   return {result:r.result};
 }
 $('aiRun').onclick=async()=>{
-  const key=gemKey(), model=LS.get(KEY_MODEL,MODELS[0][0]);
+  const key=gemKey(), model=gemModel();
   if(!key && adminLeft()<=0){ openKeySheet(); return; }
   $('aiRun').disabled=true; $('aiRun').textContent='분석하는 중…'; $('aiOut').innerHTML='';
   try{
