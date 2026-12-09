@@ -7653,27 +7653,27 @@ function pcRace(b){
   const PR=[['5k','5K',5],['10k','10K',10],['half','하프',21.0975],['full','풀',42.195]], d=pcS.race||{};
   const planHint = P ? `<div class="pc-desc" style="margin-top:-6px">내 계획 목표: <b>${esc(P.target.event)} ${fmtT(P.goalSec)}</b> · ${fmtP(P.goalSec/P.target.dist)}/km · 시속 ${kmh(P.goalSec/P.target.dist)}</div>` : '';
   b.innerHTML=`<p class="pc-desc">거리별 목표 완주 시간을 넣으면 평균 페이스를 계산해요.</p>${planHint}`+PR.map(([id,l,km])=>{ const x=d[id]||{};
-    return `<div class="pc-card"><div class="pc-card-h"><b>${l}</b><span id="pcr-${id}"></span></div><div class="pc-row"><input class="pc-in" type="number" inputmode="numeric" placeholder="시" data-id="${id}" data-f="h" value="${x.h||''}"><span>:</span><input class="pc-in" type="number" inputmode="numeric" placeholder="분" data-id="${id}" data-f="m" value="${x.m||''}"><span>:</span><input class="pc-in" type="number" inputmode="numeric" placeholder="초" data-id="${id}" data-f="s" value="${x.s||''}"></div></div>`; }).join('');
+    return `<div class="pc-card"><div class="pc-card-h"><b>${l}</b><span id="pcr-${id}"></span></div><div class="pc-row"><input class="pc-in" type="text" inputmode="numeric" placeholder="시" data-id="${id}" data-f="h" value="${x.h||''}"><span>:</span><input class="pc-in" type="text" inputmode="numeric" placeholder="분" data-id="${id}" data-f="m" value="${x.m||''}"><span>:</span><input class="pc-in" type="text" inputmode="numeric" placeholder="초" data-id="${id}" data-f="s" value="${x.s||''}"></div></div>`; }).join('');
   const upd=()=>PR.forEach(([id,,km])=>{ const x=(pcS.race||{})[id]||{}, t=num(x.h)*3600+num(x.m)*60+num(x.s); $('pcr-'+id).textContent=t>0?`${pcP(t/km)}/km · 시속 ${(km/(t/3600)).toFixed(1)}`:'—'; });
   b.onclick=null;
   b.oninput=e=>{ const t=e.target; if(!t.dataset.id) return; pcS.race=pcS.race||{}; pcS.race[t.dataset.id]=pcS.race[t.dataset.id]||{}; pcS.race[t.dataset.id][t.dataset.f]=t.value; pcSave(); upd(); }; upd();
 }
 // 계산기의 모든 입력 칸: 처음 누르면 숫자 전체 선택 → 바로 새 숫자로 입력 (한 번 더 누르면 커서 이동)
+// (트레드밀 속도 칸에서 쓰던 방식 그대로. 숫자 칸은 type=text + 숫자 키패드로 둬야 폰에서 선택 핸들·메뉴가 뜨지 않음)
 const isSelIn=x=>x && x.tagName==='INPUT' && x.classList && x.classList.contains('pc-in');
-function selOnTap(b){ if(b._selOnTap) return; b._selOnTap=true; let fresh=null;
-  const sel=x=>{ try{ x.select(); }catch(e){} try{ x.setSelectionRange(0, String(x.value).length); }catch(e){} };
-  b.addEventListener('focusin',e=>{ if(isSelIn(e.target)){ fresh=e.target; sel(e.target); } });
-  // 모바일은 손가락을 뗄 때 커서를 다시 놓아 선택이 풀리므로 첫 클릭·터치 끝에서 한 번 더 선택
-  const again=e=>{ const x=e.target; if(isSelIn(x)&&fresh===x){ fresh=null; setTimeout(()=>sel(x),0); } };
-  b.addEventListener('mouseup',again); b.addEventListener('touchend',again); b.addEventListener('click',again); }
+function selOnTap(b){ if(b._selOnTap) return; b._selOnTap=true; let fresh=false;
+  b.addEventListener('focusin',e=>{ if(isSelIn(e.target)){ fresh=true; e.target.select(); } });
+  b.addEventListener('click',e=>{ const x=e.target; if(isSelIn(x)&&fresh){ fresh=false; x.select(); } });
+  // 숫자 칸에는 숫자(와 소수점)만
+  b.addEventListener('input',e=>{ const x=e.target; if(!isSelIn(x)||x.inputMode!=='numeric') return; const v=x.value.replace(/[^0-9]/g,''); if(v!==x.value) x.value=v; },true); }
 function pcTri(b){
   // 구할 값은 항상 맨 아래. 거리는 칸을 눌러 바로 입력하거나, 오른쪽 드롭다운에서 자주 쓰는 거리(km)를 고름. 입력값은 이 기기에 기억
   const PRE=['5','10','21.0975','42.195'];
   const t=pcS.tri=Object.assign({dist:'10',pm:'5',ps:'0',h:'0',m:'50',s:'0',target:'time'},pcS.tri||{});
   const F={
     dist:()=>`<div class="pc-f"><div class="pc-lb">거리 (km)</div><div class="pc-drow two"><div class="pc-unit"><input class="pc-in" type="text" inputmode="decimal" data-f="dist" data-sel value="${esc(t.dist)}" aria-label="거리 km"><span>km</span></div><select class="pc-in pc-sel" data-f="distPick" aria-label="자주 쓰는 거리 고르기"><option value="">거리 고르기</option>${PRE.map(v=>`<option value="${v}">${v} km</option>`).join('')}</select></div></div>`,
-    pace:()=>`<div class="pc-f"><div class="pc-lb">페이스 (분'초"/km)</div><div class="pc-row two"><input class="pc-in" type="number" inputmode="numeric" placeholder="분" data-f="pm" value="${t.pm}"><span>'</span><input class="pc-in" type="number" inputmode="numeric" placeholder="초" data-f="ps" value="${t.ps}"><span>"</span></div></div>`,
-    time:()=>`<div class="pc-f"><div class="pc-lb">걸린 시간</div><div class="pc-row"><input class="pc-in" type="number" inputmode="numeric" placeholder="시" data-f="h" value="${t.h}"><span>:</span><input class="pc-in" type="number" inputmode="numeric" placeholder="분" data-f="m" value="${t.m}"><span>:</span><input class="pc-in" type="number" inputmode="numeric" placeholder="초" data-f="s" value="${t.s}"></div></div>`};
+    pace:()=>`<div class="pc-f"><div class="pc-lb">페이스 (분'초"/km)</div><div class="pc-row two"><input class="pc-in" type="text" inputmode="numeric" placeholder="분" data-f="pm" value="${t.pm}"><span>'</span><input class="pc-in" type="text" inputmode="numeric" placeholder="초" data-f="ps" value="${t.ps}"><span>"</span></div></div>`,
+    time:()=>`<div class="pc-f"><div class="pc-lb">걸린 시간</div><div class="pc-row"><input class="pc-in" type="text" inputmode="numeric" placeholder="시" data-f="h" value="${t.h}"><span>:</span><input class="pc-in" type="text" inputmode="numeric" placeholder="분" data-f="m" value="${t.m}"><span>:</span><input class="pc-in" type="text" inputmode="numeric" placeholder="초" data-f="s" value="${t.s}"></div></div>`};
   const LAB={dist:'거리',pace:'페이스',time:'걸린 시간'};
   const draw=()=>{ const tg=t.target, ins=['dist','pace','time'].filter(k=>k!==tg);
     b.innerHTML=`<p class="pc-desc">구할 값을 고르고 위의 두 값을 넣으면 맨 아래에 결과가 나와요.</p>
@@ -7700,7 +7700,7 @@ function pcTrack(b){
   if(!t.lapM) t.lapM = t.lap==='custom' ? (t.custom||'400') : (t.lap||'400');   // 예전 저장값 옮기기
   const draw=()=>{ b.innerHTML=`<p class="pc-desc">트랙 길이와 목표 페이스를 넣으면 맨 아래에 한 바퀴 시간이 나와요.</p>
     <div class="pc-f"><div class="pc-lb">트랙 길이 (m)</div><div class="pc-drow two"><div class="pc-unit"><input class="pc-in" type="text" inputmode="numeric" data-f="lapM" data-sel value="${esc(t.lapM)}" aria-label="트랙 길이 m"><span>m</span></div><select class="pc-in pc-sel" data-f="lapPick" aria-label="트랙 길이 고르기"><option value="">길이 고르기</option>${['200','400'].map(v=>`<option value="${v}">${v} m</option>`).join('')}</select></div></div>
-    <div class="pc-f"><div class="pc-lb">목표 페이스 (분'초"/km)</div><div class="pc-row two"><input class="pc-in" type="number" inputmode="numeric" placeholder="분" data-f="pm" value="${t.pm}"><span>'</span><input class="pc-in" type="number" inputmode="numeric" placeholder="초" data-f="ps" value="${t.ps}"><span>"</span></div></div>
+    <div class="pc-f"><div class="pc-lb">목표 페이스 (분'초"/km)</div><div class="pc-row two"><input class="pc-in" type="text" inputmode="numeric" placeholder="분" data-f="pm" value="${t.pm}"><span>'</span><input class="pc-in" type="text" inputmode="numeric" placeholder="초" data-f="ps" value="${t.ps}"><span>"</span></div></div>
     <div class="pc-result"><div class="k" id="pcLapK"></div><div class="v" id="pcLapV"></div><div class="k" id="pcLapS" style="margin-top:4px"></div></div>`; upd(); };
   const upd=()=>{ const m=parseFloat(t.lapM)||0, p=num(t.pm)*60+num(t.ps), lap=p*m/1000;
     $('pcLapK').textContent=m?`${+m.toFixed(1)}m 한 바퀴`:'한 바퀴'; $('pcLapV').textContent=lap>0?pcT(lap):'—'; $('pcLapS').textContent=lap>0?`${Math.round(lap)}초${m!==400?` · 400m 기준 ${pcT(p*.4)}`:''}`:''; };
@@ -7717,7 +7717,7 @@ function pcTread(b){
     b.innerHTML=`<p class="pc-desc">트레드밀 속도(km/h)와 페이스(분'초"/km)를 서로 바꿔줘요.</p>
     <div class="pc-toggle"><button type="button" data-tm="kph" class="${sp?'on':''}">속도 → 페이스</button><button type="button" data-tm="pace" class="${sp?'':'on'}">페이스 → 속도</button></div>
     ${sp ? `<div class="pc-f"><div class="pc-lb">트레드밀 속도 (km/h)</div><div class="pc-unit"><input class="pc-in" type="text" inputmode="decimal" data-f="kph" data-sel value="${esc(t.kph)}" aria-label="속도 km/h"><span>km/h</span></div></div>`
-         : `<div class="pc-f"><div class="pc-lb">페이스 (분'초"/km)</div><div class="pc-row two"><input class="pc-in" type="number" inputmode="numeric" placeholder="분" data-f="pm" value="${esc(t.pm)}"><span>'</span><input class="pc-in" type="number" inputmode="numeric" placeholder="초" data-f="ps" value="${esc(t.ps)}"><span>"</span></div></div>`}
+         : `<div class="pc-f"><div class="pc-lb">페이스 (분'초"/km)</div><div class="pc-row two"><input class="pc-in" type="text" inputmode="numeric" placeholder="분" data-f="pm" value="${esc(t.pm)}"><span>'</span><input class="pc-in" type="text" inputmode="numeric" placeholder="초" data-f="ps" value="${esc(t.ps)}"><span>"</span></div></div>`}
     <div class="pc-result"><div class="k">${sp?'페이스':'트레드밀 속도'}</div><div class="v" id="tmV"></div><div class="k" id="tmS" style="margin-top:4px"></div></div>`; upd(); };
   const upd=()=>{ const v=$('tmV'), s=$('tmS'); if(!v) return;
     if(t.mode!=='pace'){ const k=parseFloat(t.kph)||0, p=k>0?3600/k:0;
