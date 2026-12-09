@@ -234,7 +234,7 @@
   .hide-past-toggle input{width:15px; height:15px; accent-color:var(--clay); cursor:pointer;}
   .toggle-row{display:flex; align-items:center; flex-wrap:wrap; gap:4px 18px; margin:-4px 0 12px;}
   .toggle-row .hide-past-toggle{margin:0;}
-  .hide-past-toggle.end{margin-left:auto !important;}
+  .toggle-row .row-count{margin-left:auto; font-family:'Roboto Mono',monospace; font-size:13px; color:var(--clay); font-weight:600;}   /* 대회 개수는 줄 맨 오른쪽 */
   .fab:active{background:var(--clay-dark);}
 
   /* Modal */
@@ -1097,7 +1097,7 @@
     </div>
 
     <main id="mainMine">
-      <div class="section-title">내 대회 <span class="count" id="mineCount"></span></div>
+      <div class="section-title">내 대회</div>
 
       <button class="cta-join-btn" id="ctaJoinBtn" type="button">🏁 참가 대회 등록하기</button>
 
@@ -1125,7 +1125,7 @@
           <select id="mineYearFilter"></select>
           <input id="mineSearchInput" type="text" placeholder="대회명, 장소, 참가자 등 검색">
         </div>
-        <div class="toggle-row"><label class="hide-past-toggle end"><input type="checkbox" id="mineHidePast" checked> 지난 대회 숨기기</label></div>
+        <div class="toggle-row"><label class="hide-past-toggle"><input type="checkbox" id="mineHidePast" checked> 지난 대회 숨기기</label><span class="count row-count" id="mineCount"></span></div>
         <div id="mineListContainer"></div>
       </div>
 
@@ -1333,14 +1333,15 @@
       </div>
     </main>
     <main id="mainRaces" style="display:none;">
-      <div class="section-title">대회 전체 <span class="count" id="racesCount"></span></div>
+      <div class="section-title">대회 전체</div>
       <div class="races-filter-bar">
         <select id="racesYearFilter"></select>
         <input id="racesSearchInput" type="text" placeholder="대회명, 장소, 참가자 등 검색">
       </div>
       <div class="toggle-row">
+        <label class="hide-past-toggle"><input type="checkbox" id="racesHidePast" checked> 지난 대회 숨기기</label>
         <label class="hide-past-toggle"><input type="checkbox" id="racesMineOnly"> 내 대회 보기</label>
-        <label class="hide-past-toggle end"><input type="checkbox" id="racesHidePast" checked> 지난 대회 숨기기</label>
+        <span class="count row-count" id="racesCount"></span>
       </div>
       <div id="racesListContainer"></div>
     </main>
