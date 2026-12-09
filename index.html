@@ -132,7 +132,7 @@
   .master-btn{background:rgba(255,255,255,0.14); color:#fff; border:1px solid rgba(255,255,255,0.35); border-radius:9px; padding:9px 12px; font-size:12.5px; font-weight:700; cursor:pointer; white-space:nowrap;}
 
   main{flex:1; padding:16px 16px 90px; overflow-y:auto;}
-  .section-title{font-family:'Barlow Condensed',sans-serif; font-weight:700; font-size:22px; margin:4px 0 12px; display:flex; align-items:center; justify-content:space-between;}
+  .section-title{font-family:'Barlow Condensed',sans-serif; font-weight:700; font-size:22px; margin:4px 0 12px; display:flex; align-items:center; gap:8px; min-height:36px;}   /* 개수는 제목 바로 옆, 오른쪽은 계산기 버튼 자리 */
   .section-title .count{font-family:'Roboto Mono',monospace; font-size:13px; color:var(--clay); font-weight:600;}
 
   .empty{border:1.5px dashed var(--mist); border-radius:14px; padding:36px 20px; text-align:center; color:#8a8680; font-size:14px;}
@@ -234,6 +234,7 @@
   .hide-past-toggle input{width:15px; height:15px; accent-color:var(--clay); cursor:pointer;}
   .toggle-row{display:flex; align-items:center; flex-wrap:wrap; gap:4px 18px; margin:-4px 0 12px;}
   .toggle-row .hide-past-toggle{margin:0;}
+  .hide-past-toggle.end{margin-left:auto !important;}
   .fab:active{background:var(--clay-dark);}
 
   /* Modal */
@@ -785,8 +786,10 @@
   /* 페이스 계산기 떠 있는 버튼 */
   
   #minePlanView{position:relative;}
+  .tp .btn.pulse{animation:tpPulse 1.2s ease-in-out 2;}
+  @keyframes tpPulse{0%,100%{box-shadow:0 0 0 0 rgba(198,64,44,0);} 50%{box-shadow:0 0 0 6px rgba(198,64,44,.35);}}
   .tp .calc-fab.fixed{position:fixed; top:calc(10px + env(safe-area-inset-top,0px));}
-  .tp .calc-fab{position:absolute; top:0; right:0; z-index:40; display:flex; align-items:center; gap:6px; padding:9px 13px; border-radius:22px; border:0; background:var(--navy); color:#fff; font:700 13px var(--f-body); box-shadow:0 4px 14px rgba(27,42,65,.35); cursor:pointer;}
+  .tp .calc-fab{position:absolute; top:0; right:12px; z-index:40; display:flex; align-items:center; gap:6px; padding:9px 13px; border-radius:22px; border:0; background:var(--navy); color:#fff; font:700 13px var(--f-body); box-shadow:0 4px 14px rgba(27,42,65,.35); cursor:pointer;}
   .tp .calc-fab svg{width:16px; height:16px;}
   /* 페이스 계산기 창 */
   
@@ -1087,6 +1090,12 @@
     <div class="today-bar" id="todayBar" hidden></div>   <!-- 대회 당일: 오늘 대회 기록 보기 바로가기 -->
     <div class="apply-bar" id="applyBar" hidden></div>   <!-- 🔔 켠 대회: 오늘·내일 신청 시작 -->
 
+    <!-- 계산기 버튼·아래에서 올라오는 창: 모든 화면에서 씀 (다른 팝업이 열리면 그 뒤에 남음) -->
+    <div class="tp" id="tpFloat">
+      <button class="calc-fab" type="button" id="calcFab" aria-label="계산기 열기" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="2" width="13" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="6" y="4.6" width="8" height="3.4" rx="1" fill="currentColor"/><circle cx="7" cy="11" r="1.1" fill="currentColor"/><circle cx="10" cy="11" r="1.1" fill="currentColor"/><circle cx="13" cy="11" r="1.1" fill="currentColor"/><circle cx="7" cy="14.6" r="1.1" fill="currentColor"/><circle cx="10" cy="14.6" r="1.1" fill="currentColor"/><circle cx="13" cy="14.6" r="1.1" fill="currentColor"/></svg>계산기</button>
+      <div class="sheet-bg" id="sheetBg" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+    </div>
+
     <main id="mainMine">
       <div class="section-title">내 대회 <span class="count" id="mineCount"></span></div>
 
@@ -1116,7 +1125,7 @@
           <select id="mineYearFilter"></select>
           <input id="mineSearchInput" type="text" placeholder="대회명, 장소, 참가자 등 검색">
         </div>
-        <label class="hide-past-toggle"><input type="checkbox" id="mineHidePast" checked> 지난 대회 숨기기</label>
+        <div class="toggle-row"><label class="hide-past-toggle end"><input type="checkbox" id="mineHidePast" checked> 지난 대회 숨기기</label></div>
         <div id="mineListContainer"></div>
       </div>
 
@@ -1298,9 +1307,8 @@
     </section>
   </div>
   
-        <button class="calc-fab" type="button" id="calcFab" aria-label="페이스 계산기 열기"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="2" width="13" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="6" y="4.6" width="8" height="3.4" rx="1" fill="currentColor"/><circle cx="7" cy="11" r="1.1" fill="currentColor"/><circle cx="10" cy="11" r="1.1" fill="currentColor"/><circle cx="13" cy="11" r="1.1" fill="currentColor"/><circle cx="7" cy="14.6" r="1.1" fill="currentColor"/><circle cx="10" cy="14.6" r="1.1" fill="currentColor"/><circle cx="13" cy="14.6" r="1.1" fill="currentColor"/></svg>페이스 계산기</button>
 
-<div class="sheet-bg" id="sheetBg" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+
       </div>
 
       <div id="mineChartView" style="display:none;">
@@ -1331,8 +1339,8 @@
         <input id="racesSearchInput" type="text" placeholder="대회명, 장소, 참가자 등 검색">
       </div>
       <div class="toggle-row">
-        <label class="hide-past-toggle"><input type="checkbox" id="racesHidePast" checked> 지난 대회 숨기기</label>
         <label class="hide-past-toggle"><input type="checkbox" id="racesMineOnly"> 내 대회 보기</label>
+        <label class="hide-past-toggle end"><input type="checkbox" id="racesHidePast" checked> 지난 대회 숨기기</label>
       </div>
       <div id="racesListContainer"></div>
     </main>
@@ -2814,7 +2822,7 @@ function renderMineList(){
   }
   myEntries.sort((a,b)=> new Date(a.raceDate||'2999-01-01') - new Date(b.raceDate||'2999-01-01'));
 
-  document.getElementById('mineCount').textContent = `${myEntries.length}건`;
+  document.getElementById('mineCount').textContent = `${myEntries.length}개`;
   const container = document.getElementById('mineListContainer');
 
   if(myEntries.length===0){
@@ -5487,6 +5495,8 @@ document.getElementById('recordSubmit').addEventListener('click', async ()=>{
   const newRec = res.record || optimisticRec;
   if(idx3>-1) state.records[idx3] = newRec; else state.records.push(newRec);
   renderMine();
+  // 목표를 바꿨고 이 대회로 짠 훈련 계획이 있으면 같이 바꿀지 물어봄
+  if(goal && goal!==(previousRec&&previousRec.goal||'') && window.tpOnCardGoal) window.tpOnCardGoal(entry, goal);
 });
 
 // 기록 보기에서 가져온 사이트 완주 기록으로 달성 기록 칸 채우기 (저장 버튼을 눌러야 반영)
@@ -7293,7 +7303,8 @@ function makePlan(){
       goals:[{label:'도전',sec:chal,desc:'핵심 훈련을 다 소화하고 당일 컨디션이 최고일 때'},{label:'추천',sec:real,desc:'기록·날짜·달리는 양을 고르게 반영'},{label:'안정',sec:safe,desc:'후반 페이스 저하를 줄이는 안전 운영'}],
       goalIdx:1, goalSec:real, recDays:rd.days, recReason:rd.reason, recRoles:[...roles], weeklyDays:rd.days, roles:[...roles],
       weeks: prevWeeks||[], checklist:(P&&P.checklist)||defaultChecklist(dist), ai:null };
-  buildWeeks(0,1); save(); showPlan('goal');
+  adoptCardGoal_();   // 내 대회 카드에 목표가 있으면 그 목표로 시작
+  buildWeeks(0,1); save(); pushGoalToCard_(); showPlan('goal');
 }
 function defaultChecklist(dist){ return Object.fromEntries(['레이스화 (길들인 신발)','러닝복 + 바세린·니플밴드', dist>=20?'에너지 젤 (계획 개수 + 예비 1개)':'물·전해질','GPS 시계 충전·랩 알림','배번표·기록칩'].map(x=>[x,false])); }
 function zones(){ const mp=P.goalSec/P.target.dist; return {mp, easy:mp+45, tempo:mp-8, interval:mp-20}; }
@@ -7363,11 +7374,69 @@ function renderGoal(){
   $('days7').innerHTML=DOW.map((n,i)=>`<div class="dbox"><b>${n}</b><select data-i="${i}" class="role-${P.roles[i]}" aria-label="${n}요일 훈련">${[['rest','휴식'],['easy','조깅'],['point','포인트'],['long','롱런']].map(([v,l])=>`<option value="${v}" ${P.roles[i]===v?'selected':''}>${l}</option>`).join('')}</select></div>`).join('');
   renderAiState(); renderAiOut();
 }
-$('goals').onclick=e=>{ const b=e.target.closest('.goal'); if(!b) return; P.goalIdx=+b.dataset.i; P.goalSec=P.goals[P.goalIdx].sec; save(); renderPlan(); };
-$('goalIn').onchange=()=>{ const v=id=>parseInt($(id).value)||0; P.goalSec=Math.max(900,v('gH')*3600+v('gM')*60+v('gS')); P.goalIdx=-1; save(); renderPlan(); };
+$('goals').onclick=e=>{ const b=e.target.closest('.goal'); if(!b) return; setPlanGoal_(P.goals[+b.dataset.i].sec, +b.dataset.i); };
+$('goalIn').onchange=()=>{ const v=id=>parseInt($(id).value)||0; setPlanGoal_(Math.max(900,v('gH')*3600+v('gM')*60+v('gS')), -1); };
 $('wDays').onchange=e=>{ P.weeklyDays=+e.target.value; P.roles=rolesFor(P.weeklyDays); save(); renderGoal(); };
 $('days7').onchange=e=>{ const s=e.target.closest('select'); if(!s) return; P.roles[+s.dataset.i]=s.value; const n=P.roles.filter(r=>r!=='rest').length; if(n>=3&&n<=6) P.weeklyDays=n; save(); renderGoal(); };
-$('resetRec').onclick=()=>{ P.weeklyDays=P.recDays; P.roles=[...P.recRoles]; P.goalIdx=1; P.goalSec=P.goals[1].sec; save(); renderPlan(); toast('추천 목표·요일로 되돌렸어요'); };
+$('resetRec').onclick=()=>{ P.weeklyDays=P.recDays; P.roles=[...P.recRoles]; setPlanGoal_(P.goals[1].sec, 1); toast('추천 목표·요일로 되돌렸어요'); };
+// ===== 훈련 계획 목표 ↔ 내 대회 카드 목표 연동 =====
+// 마지막으로 고친 쪽으로 나머지를 맞춤. P.goalSync = 마지막으로 맞춘 때의 {card, plan} 값 → 어느 쪽이 바뀌었는지 판단
+function targetEntry_(){
+  if(!P||!P.target||!P.target.raceId) return null;
+  const es=(state.entries||[]).filter(e=>e.raceId===P.target.raceId && ranByMe_(e)), ev=String(P.target.event||'').toUpperCase();
+  return es.find(e=>String(e.event||'').toUpperCase()===ev) || es[0] || null;
+}
+function cardGoalSec_(e){ const rec=e&&findRecord_(e,state.user); return rec&&rec.goal ? timeStrToSeconds_(rec.goal) : null; }
+function setPlanGoal_(sec, idx){ P.goalSec=sec; P.goalIdx=idx; P.goalAt=new Date().toISOString(); save(); pushGoalToCard_(); renderPlan(); }
+function adoptCardGoal_(){ const s=cardGoalSec_(targetEntry_()); if(s){ P.goalSec=s; P.goalIdx=P.goals.findIndex(g=>g.sec===s); } }
+function pushGoalToCard_(){
+  const e=targetEntry_(); if(!e||!P.goalSec) return;
+  const cur=cardGoalSec_(e); P.goalSync={card:P.goalSec, plan:P.goalSec}; save();
+  if(cur===P.goalSec) return;
+  const goal=secondsToTimeStr_(P.goalSec), i=recIndex_(e), now=new Date().toISOString();
+  if(i>-1) state.records[i]={...state.records[i], goal, updatedAt:now}; else state.records.push({id:'tmp_'+Date.now(), entryId:e.id, name:state.user, raceName:e.raceName, goal, result:'', memo:'', updatedAt:now});
+  if(typeof renderMine==='function') renderMine();
+  apiPost('saveRecord',{entryId:e.id, name:state.user, raceName:e.raceName, goal}).then(r=>{   // 목표만 보냄 (달성 기록·메모는 그대로)
+    if(r&&r.ok&&r.record){ const k=recIndex_(e); if(k>-1) state.records[k]=r.record; else state.records.push(r.record); if(typeof renderMine==='function') renderMine(); }
+    else toast('내 대회 카드의 목표를 바꾸지 못했어요'); });
+}
+// 계획을 열 때: 다른 기기·카드에서 바뀐 쪽으로 맞춤
+function reconcileGoal_(){
+  if(!P) return; const e=targetEntry_(); if(!e) return;
+  const card=cardGoalSec_(e), last=P.goalSync||{};
+  if(card==null){ pushGoalToCard_(); return; }
+  if(card===P.goalSec){ if(last.card!==card||last.plan!==card){ P.goalSync={card,plan:card}; save(); } return; }
+  const cardCh=card!==last.card, planCh=P.goalSec!==last.plan;
+  if(!cardCh&&!planCh) return;   // 지난번에 따로 두기로 한 그대로 → 손대지 않음
+  let useCard;
+  if(cardCh&&!planCh) useCard=true; else if(planCh&&!cardCh) useCard=false;
+  else { const rec=findRecord_(e,state.user); useCard=new Date(rec&&rec.updatedAt||0)>new Date(P.goalAt||P.createdAt||0); }
+  if(useCard){ P.goalSec=card; P.goalIdx=P.goals.findIndex(g=>g.sec===card); P.goalAt=new Date().toISOString(); P.goalSync={card,plan:card}; save();
+    if(!$('plan').hidden) renderPlan(); toast(`내 대회 카드의 목표 ${secondsToTimeStr_(card)}로 맞췄어요 · 주간 계획에 반영하려면 목표 탭의 반영 버튼을 눌러 주세요`); }
+  else pushGoalToCard_();
+}
+// 내 대회 카드에서 목표를 바꾼 뒤: 그 대회로 짠 훈련 계획이 있으면 같이 바꿀지 묻고, 바꾸면 훈련 계획 수정(목표 탭)으로 이어감
+let TP_OPEN_GOAL=false;
+window.tpOnCardGoal=async function(entry, goalStr){
+  ME=state.user||'';
+  let plan=(P && tpBootedFor===ME) ? P : LS.get(keyPlan(),null);
+  if(!tpUsable(plan)){ const r=await apiPost('getPlan',{name:ME}); plan=r&&r.ok&&tpUsable(r.plan) ? r.plan : null; if(plan) LS.set(keyPlan(),plan); }
+  if(!plan || !plan.target || plan.target.raceId!==entry.raceId) return;
+  const sec=timeStrToSeconds_(goalStr); if(!sec || sec===plan.goalSec) return;
+  P=plan;
+  if(confirm(`'${plan.target.name}' 훈련 계획이 있어요.\n훈련 계획 목표도 ${goalStr}로 바꿀까요?\n(지금 계획 목표 ${fmtT(plan.goalSec)})`)){
+    P.goalSec=sec; P.goalIdx=P.goals.findIndex(g=>g.sec===sec); P.goalAt=new Date().toISOString(); P.goalSync={card:sec, plan:sec}; save();
+    TP_OPEN_GOAL=true;
+    document.querySelector('.tab-btn[data-tab="mine"]').click();
+    document.querySelector('#mineSubTabToggle [data-subtab="plan"]').click();
+  } else { P.goalSync={card:sec, plan:P.goalSec}; save(); }   // 따로 두기로 했으니 나중에 맞추지 않음
+};
+function openGoalAfterCard_(){
+  if(!TP_OPEN_GOAL||!P) return; TP_OPEN_GOAL=false;
+  showPlan('goal');
+  const b=$('applyBtn'); if(b){ b.scrollIntoView({behavior:'smooth', block:'center'}); b.classList.add('pulse'); setTimeout(()=>b.classList.remove('pulse'),2600); }
+  toast('목표를 바꿨어요. 「주간 계획에 반영」을 누르면 훈련 일정도 새 목표로 바뀌어요');
+}
 $('applyBtn').onclick=()=>{ buildWeeks(0,1); save(); tab='week'; renderPlan(); toast('주간 계획에 반영했어요'); };
 
 function curWeekIdx(){ const t=ymd(TODAY); return Math.max(0,P.weeks.findIndex(w=>w.days.some(d=>d.date===t))); }
@@ -7527,7 +7596,7 @@ function renderAiOut(){ const a=P.ai; if(!a){ $('aiOut').innerHTML=''; return; }
     ${r.adjust&&r.adjust.length?`<h4>계획 조정 의견</h4><ul>${r.adjust.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="hint" style="margin-top:4px">주간 계획의 ✎ 로 직접 반영할 수 있어요</div>`:''}
     ${r.race?`<h4>대회 당일</h4><div>${esc(r.race)}</div>`:''}
     <div class="hint" style="margin-top:8px">${new Date(a.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} · ${esc(a.model)}</div></div>`;
-  const ap=$('aiApply'); if(ap) ap.onclick=()=>{ P.goalSec=Math.round(r.goal.sec); P.goalIdx=-1; save(); renderPlan(); toast('목표를 바꿨어요. 주간 계획에 반영하려면 아래 버튼을 눌러 주세요'); };
+  const ap=$('aiApply'); if(ap) ap.onclick=()=>{ setPlanGoal_(Math.round(r.goal.sec), -1); toast('목표를 바꿨어요. 주간 계획에 반영하려면 아래 버튼을 눌러 주세요'); };
 }
 async function adminGemini(prompt){
   const r=await apiPost('aiCoach',{name:ME, prompt});
@@ -7571,7 +7640,7 @@ let pcS=LS.get(PC_KEY,{}), pcTab=pcS.tab||'race';   // 마지막 탭·입력값 
 const pcSave=()=>LS.set(PC_KEY,pcS);
 const pcP=spk=>!isFinite(spk)||spk<=0?'—':`${Math.floor(spk/60)}'${String(Math.round(spk%60)).padStart(2,'0')}"`;
 const pcT=t=>!isFinite(t)||t<=0?'—':fmtT(t);
-function openCalc(){ sheet(`<div class="sheet-h"><h3>페이스 계산기</h3><button class="x" type="button" id="pcX" aria-label="닫기">✕</button></div>
+function openCalc(){ sheet(`<div class="sheet-h"><h3>계산기</h3><button class="x" type="button" id="pcX" aria-label="닫기">✕</button></div>
   <div class="pc-tabs" id="pcTabs">${[['race','목표 기록'],['tri','거리·페이스·시간'],['track','트랙 1랩'],['tread','트레드밀']].map(([k,l])=>`<button type="button" class="pc-tab${pcTab===k?' on':''}" data-k="${k}">${l}</button>`).join('')}</div><div id="pcBody"></div>`,()=>{
   $('pcX').onclick=closeSheet; $('pcTabs').onclick=e=>{ const b=e.target.closest('.pc-tab'); if(!b) return; pcTab=b.dataset.k; pcS.tab=pcTab; pcSave(); $('pcTabs').querySelectorAll('.pc-tab').forEach(x=>x.classList.toggle('on',x===b)); pcRender(); }; pcRender(); }); }
 $('calcFab').onclick=openCalc;
@@ -7761,19 +7830,32 @@ async function tpEnter(){
       if(tpUsable(sp) && (!P || !P.savedAt || (sp.savedAt||'')>P.savedAt)){ P=sp; LS.set(keyPlan(),P); showPlan(tab==='set'?'week':tab); }
       else if(!sp && P){ save(); } }   // 서버에 없으면 이 기기 것을 올려 둠
   } else if(P && !$('plan').hidden) renderPlan(); else { renderRaceMode(); renderRecs(); fitRacePick(); }
+  if(TP_OPEN_GOAL) openGoalAfterCard_(); else reconcileGoal_();
   tpLoadQuota();
 }
 window.tpEnter=tpEnter;
-// 페이스 계산기 버튼: 위쪽 헤더 아래에 떠 있음 (헤더가 스크롤로 사라지면 화면 맨 위로)
-// 페이스 계산기 버튼: 헤더가 보이는 동안은 헤더 아래 제자리(페이지와 같이 움직임, 스크롤마다 다시 계산하지 않아 부드러움)
-// 헤더가 화면 위로 완전히 사라지는 순간에만 화면 맨 위 고정으로 바꿈 → 바뀌는 순간 위치가 같아서 끊김 없음
+// 계산기 버튼: 로그인한 뒤 모든 화면에서 보임. 지금 화면 제목 줄(내 대회 / 대회 전체) 오른쪽에 붙어 있다가
+// 제목 줄이 스크롤로 화면 위로 사라지면 화면 맨 위에 고정. 팝업(z 50 이상)이 열리면 그 뒤에 가려짐
 function positionFab(){
-  const h=document.querySelector('header.top'), fab=$('calcFab'), view=$('minePlanView'); if(!fab||!view||view.offsetParent===null) return;
-  const hb=h?h.getBoundingClientRect().bottom:0, vr=view.getBoundingClientRect();
-  if(hb>0){ fab.classList.remove('fixed'); fab.style.top=(hb+10-vr.top)+'px'; fab.style.right='0px'; }
-  else { fab.classList.add('fixed'); fab.style.top=''; fab.style.right=Math.max(12, window.innerWidth-vr.right)+'px'; }
+  const fab=$('calcFab'); if(!fab) return;
+  const main=[...document.querySelectorAll('main')].find(m=>m.offsetParent!==null), anchor=main&&main.querySelector('.section-title');
+  if(!state.user || !anchor){ fab.hidden=true; return; }
+  fab.hidden=false;
+  const r=anchor.getBoundingClientRect(), mr=main.getBoundingClientRect(), fh=fab.offsetHeight||36;
+  const right=Math.max(12, window.innerWidth-r.right)+'px';   // 제목 줄 오른쪽 끝에 맞춤
+  const top=r.top+(r.height-fh)/2;
+  if(top>=10){ fab.classList.remove('fixed'); fab.style.top=(top+window.scrollY)+'px'; fab.style.right=right; }
+  else { fab.classList.add('fixed'); fab.style.top=''; fab.style.right=right; }
 }
-(function(){ const h=document.querySelector('header.top'); if(h && window.IntersectionObserver) new IntersectionObserver(()=>positionFab(),{threshold:[0,0.01]}).observe(h); else window.addEventListener('scroll',positionFab,{passive:true}); })();
+window.positionFab=positionFab;
+(function(){
+  const io = window.IntersectionObserver ? new IntersectionObserver(()=>positionFab(),{rootMargin:'-10px 0px 0px 0px', threshold:[0,0.5,1]}) : null;
+  document.querySelectorAll('main .section-title').forEach(el=>{ if(io) io.observe(el); });
+  if(!io) window.addEventListener('scroll',positionFab,{passive:true});
+  if(window.ResizeObserver) new ResizeObserver(()=>positionFab()).observe(document.body);
+  // 탭 전환 등 화면이 바뀌는 클릭 뒤에 다시 맞춤
+  document.addEventListener('click',()=>requestAnimationFrame(positionFab),true);
+})();
 window.addEventListener('resize',positionFab);
 
 })();
