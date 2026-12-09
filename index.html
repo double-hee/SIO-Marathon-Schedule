@@ -7706,33 +7706,28 @@ function pcTrack(b){
   draw();
 }
 function pcTread(b){
-  b.onchange=null;
+  // 트레드밀: 속도(km/h) ↔ 페이스(분'초"/km). 두 방향 모두 같은 양식(위 입력 → 아래 결과)
+  b.onchange=null; selOnTap(b);
   const t=pcS.tread=Object.assign({kph:'10',mode:'kph',pm:'6',ps:'0'},pcS.tread||{});
-  const modeBar=()=>`<div class="pc-toggle"><button type="button" data-tm="kph" class="${t.mode!=='pace'?'on':''}">속도 → 페이스</button><button type="button" data-tm="pace" class="${t.mode==='pace'?'on':''}">페이스 → 속도</button></div>`;
-  // 페이스(분'초")를 넣으면 트레드밀 속도(km/h)로
-  const drawPace=()=>{ b.innerHTML=`${modeBar()}<p class="pc-desc">분'초" 페이스를 넣으면 트레드밀에 맞출 속도(km/h)로 바꿔줘요.</p>
-    <div class="pc-f"><div class="pc-lb">페이스 (분'초"/km)</div><div class="pc-row two"><input class="pc-in" type="number" inputmode="numeric" placeholder="분" data-f="pm" value="${esc(t.pm)}"><span>'</span><input class="pc-in" type="number" inputmode="numeric" placeholder="초" data-f="ps" value="${esc(t.ps)}"><span>"</span></div></div>
-    <div class="pc-result"><div class="k">트레드밀 속도</div><div class="v" id="tmKv"></div><div class="k" id="tmKs" style="margin-top:4px"></div></div>`; updPace(); };
-  const updPace=()=>{ const p=num(t.pm)*60+num(t.ps), k=p>0?3600/p:0;
-    $('tmKv').innerHTML=k>0?`${k.toFixed(1)} <small style="font-size:14px">km/h</small>`:'—';
-    $('tmKs').textContent=k>0?`정확히 ${k.toFixed(2)}km/h · 1km ${pcP(p)} · 10km ${pcT(p*10)}`:''; };
-  b.onclick=e=>{ const x=e.target.closest('[data-tm]'); if(!x) return; t.mode=x.dataset.tm; pcSave(); (t.mode==='pace'?drawPace:draw)(); };
-  b.oninput=e=>{ const x=e.target; if(t.mode!=='pace'||!x.dataset.f) return; t[x.dataset.f]=x.value; pcSave(); updPace(); };
-  const draw=()=>{ const k=parseFloat(t.kph)||0, w=Math.floor(k), dc=Math.round((k-w)*10);
-    b.innerHTML=`${modeBar()}<p class="pc-desc">위아래로 굴려 트레드밀 속도를 고르면 페이스로 바꿔줘요.</p>
-    <div class="tm"><div><div class="pc-lb">속도</div><div class="sp" id="tmSp">${k.toFixed(1)}<small>km/h</small></div><div class="h">눌러서 직접 입력</div></div>
-      <div class="drum-wrap"><div class="drum"><div class="drum-sel"></div><div class="drum-sc" id="drW"></div></div><b style="color:var(--faint)">.</b><div class="drum"><div class="drum-sel"></div><div class="drum-sc" id="drD"></div></div></div></div>
-    <div class="pc-result"><div class="k">페이스</div><div class="v">${k>0?pcP(3600/k)+' <small style="font-size:14px">/km</small>':'—'}</div><div class="k" style="margin-top:4px">${k>0?`10km ${pcT(36000/k)} · 하프 ${pcT(21.0975*3600/k)}`:''}</div></div>`;
-    const drum=(id,vals,cur,set)=>{ const el=$(id); el.innerHTML=vals.map(v=>`<div class="drum-it${v===cur?' on':''}" data-v="${v}">${v}</div>`).join(''); el.scrollTop=vals.indexOf(cur)*32; let tm=null;
-      el.onclick=e=>{ const it=e.target.closest('.drum-it'); if(it) set(+it.dataset.v); };
-      el.onscroll=()=>{ clearTimeout(tm); tm=setTimeout(()=>{ const v=vals[Math.max(0,Math.min(vals.length-1,Math.round(el.scrollTop/32)))]; if(v!==cur) set(v); },90); }; };
-    drum('drW',Array.from({length:23},(_,i)=>i+3),w,v=>{ t.kph=(v+dc/10).toFixed(1); pcSave(); draw(); });
-    drum('drD',Array.from({length:10},(_,i)=>i),dc,v=>{ t.kph=(w+v/10).toFixed(1); pcSave(); draw(); });
-    $('tmSp').onclick=()=>{ $('tmSp').outerHTML=`<input class="pc-in" type="number" step="0.1" id="tmIn" value="${t.kph}" style="width:110px;font-size:22px">`; const i=$('tmIn'); i.focus(); const ok=()=>{ const v=parseFloat(i.value); if(!isNaN(v)&&v>0){ t.kph=v.toFixed(1); pcSave(); } draw(); }; i.onblur=ok; i.onkeydown=e=>{ if(e.key==='Enter') i.blur(); }; };
-  };
-  (t.mode==='pace'?drawPace:draw)();
+  const draw=()=>{ const sp=t.mode!=='pace';
+    b.innerHTML=`<p class="pc-desc">트레드밀 속도(km/h)와 페이스(분'초"/km)를 서로 바꿔줘요.</p>
+    <div class="pc-toggle"><button type="button" data-tm="kph" class="${sp?'on':''}">속도 → 페이스</button><button type="button" data-tm="pace" class="${sp?'':'on'}">페이스 → 속도</button></div>
+    ${sp ? `<div class="pc-f"><div class="pc-lb">트레드밀 속도 (km/h)</div><div class="pc-unit"><input class="pc-in" type="text" inputmode="decimal" data-f="kph" data-sel value="${esc(t.kph)}" aria-label="속도 km/h"><span>km/h</span></div></div>`
+         : `<div class="pc-f"><div class="pc-lb">페이스 (분'초"/km)</div><div class="pc-row two"><input class="pc-in" type="number" inputmode="numeric" placeholder="분" data-f="pm" value="${esc(t.pm)}"><span>'</span><input class="pc-in" type="number" inputmode="numeric" placeholder="초" data-f="ps" value="${esc(t.ps)}"><span>"</span></div></div>`}
+    <div class="pc-result"><div class="k">${sp?'페이스':'트레드밀 속도'}</div><div class="v" id="tmV"></div><div class="k" id="tmS" style="margin-top:4px"></div></div>`; upd(); };
+  const upd=()=>{ const v=$('tmV'), s=$('tmS'); if(!v) return;
+    if(t.mode!=='pace'){ const k=parseFloat(t.kph)||0, p=k>0?3600/k:0;
+      v.innerHTML=p>0?`${pcP(p)} <small style="font-size:14px">/km</small>`:'—';
+      s.textContent=p>0?`10km ${pcT(p*10)} · 하프 ${pcT(p*21.0975)} · 풀 ${pcT(p*42.195)}`:''; }
+    else { const p=num(t.pm)*60+num(t.ps), k=p>0?3600/p:0;
+      v.innerHTML=k>0?`${k.toFixed(1)} <small style="font-size:14px">km/h</small>`:'—';
+      s.textContent=k>0?`정확히 ${k.toFixed(2)}km/h · 10km ${pcT(p*10)} · 하프 ${pcT(p*21.0975)}`:''; } };
+  b.onclick=e=>{ const x=e.target.closest('[data-tm]'); if(!x) return; t.mode=x.dataset.tm; pcSave(); draw(); };
+  b.oninput=e=>{ const x=e.target; if(!x.dataset.f) return;
+    if(x.dataset.f==='kph'){ let v=x.value.replace(/[^0-9.]/g,''); const i=v.indexOf('.'); if(i>=0) v=v.slice(0,i+1)+v.slice(i+1).replace(/\./g,''); x.value=v; }
+    t[x.dataset.f]=x.value; pcSave(); upd(); };
+  draw();
 }
-
 
 // ===================== 계산 기준·출처 안내 (마라톤 플래너 계산 기준 가이드) =====================
 const GUIDE_HTML=`<div class="guide">
