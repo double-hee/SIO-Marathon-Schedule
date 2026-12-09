@@ -788,7 +788,6 @@
   #minePlanView{position:relative;}
   .tp .btn.pulse{animation:tpPulse 1.2s ease-in-out 2;}
   @keyframes tpPulse{0%,100%{box-shadow:0 0 0 0 rgba(198,64,44,0);} 50%{box-shadow:0 0 0 6px rgba(198,64,44,.35);}}
-  .tp .pc-in.fresh{background:#EAF2FF; color:#1B4FA0;}   /* 다음에 치는 숫자로 통째로 바뀔 칸 */
   .tp .calc-fab.fixed{position:fixed; top:calc(10px + env(safe-area-inset-top,0px));}
   .tp .calc-fab{position:absolute; top:0; right:12px; z-index:40; display:flex; align-items:center; gap:6px; padding:9px 13px; border-radius:22px; border:0; background:var(--navy); color:#fff; font:700 13px var(--f-body); box-shadow:0 4px 14px rgba(27,42,65,.35); cursor:pointer;}
   .tp .calc-fab svg{width:16px; height:16px;}
@@ -7659,18 +7658,15 @@ function pcRace(b){
   b.onclick=null;
   b.oninput=e=>{ const t=e.target; if(!t.dataset.id) return; pcS.race=pcS.race||{}; pcS.race[t.dataset.id]=pcS.race[t.dataset.id]||{}; pcS.race[t.dataset.id][t.dataset.f]=t.value; pcSave(); upd(); }; upd();
 }
-// 계산기의 모든 입력 칸: 누른 뒤 첫 숫자를 치면 기존 숫자를 통째로 바꿈. 한 번 더 누르면 그 자리에서 고치기.
-// 폰의 '텍스트 선택'은 쓰지 않음 (칸을 옮겨 누를 때 잘라내기·복사 메뉴와 선택 손잡이가 뜨는 문제) → 바뀔 칸은 옅은 파란 바탕으로 표시
+// 계산기의 모든 입력 칸: 칸을 누른 뒤 숫자를 치면 기존 숫자를 통째로 바꿈. 아무것도 안 치고 나가면 원래 값 그대로.
+// 폰의 '텍스트 선택'은 쓰지 않음 (칸을 옮겨 누를 때 잘라내기·복사 메뉴와 선택 손잡이가 뜨는 문제)
 const isSelIn=x=>x && x.tagName==='INPUT' && x.classList && x.classList.contains('pc-in');
 function selOnTap(b){ if(b._selOnTap) return; b._selOnTap=true;
-  const arm=x=>{ x._fresh=true; x._old=x.value; x.classList.add('fresh'); try{ const n=x.value.length; x.setSelectionRange(n,n); }catch(e){} };
-  const disarm=x=>{ x._fresh=false; x.classList.remove('fresh'); };
+  const arm=x=>{ x._fresh=true; x._old=x.value; try{ const n=x.value.length; x.setSelectionRange(n,n); }catch(e){} };
+  const disarm=x=>{ x._fresh=false; };
   const emit=x=>x.dispatchEvent(new Event('input',{bubbles:true}));
   b.addEventListener('focusin',e=>{ if(isSelIn(e.target)) arm(e.target); });
   b.addEventListener('focusout',e=>{ if(isSelIn(e.target)) disarm(e.target); });
-  // 이미 고르고 있던 칸을 다시 누르면 바꾸기 모드를 풀고 커서로 고침
-  b.addEventListener('pointerdown',e=>{ const x=e.target; if(isSelIn(x) && document.activeElement===x && x._fresh && x._armedAt && Date.now()-x._armedAt>350) disarm(x); });
-  b.addEventListener('focusin',e=>{ if(isSelIn(e.target)) e.target._armedAt=Date.now(); });
   b.addEventListener('beforeinput',e=>{ const x=e.target; if(!isSelIn(x)||!x._fresh) return;
     if(e.inputType==='insertText' && e.data!=null){ e.preventDefault(); disarm(x); x.value=e.data; try{ x.setSelectionRange(x.value.length,x.value.length); }catch(_){} emit(x); }
     else if(e.inputType && e.inputType.startsWith('delete')){ e.preventDefault(); disarm(x); x.value=''; emit(x); } },true);
