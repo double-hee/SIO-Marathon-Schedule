@@ -676,6 +676,8 @@
   .tp .zone{background:var(--soft); border-radius:9px; padding:7px 4px; text-align:center;}
   .tp .zone .k{font-size:10.5px; color:var(--sub); font-weight:600;}
   .tp .zone .v{font:700 13px var(--f-mono); margin-top:1px;}
+  .tp .zone .kh, .tp .goal .p.kh{font:600 10px var(--f-mono); color:var(--sub); margin-top:1px;}
+  .tp td .kh{font:500 10px var(--f-mono); color:var(--sub); margin-top:1px;}
   .tp .days7{display:grid; grid-template-columns:repeat(7,1fr); gap:4px;}
   .tp .dbox{display:grid; gap:4px; text-align:center;}
   .tp .dbox b{font-size:12px;}
@@ -7180,6 +7182,12 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 function toSec(t){ if(!t) return 0; const p=String(t).split(':').map(Number); if(p.some(isNaN)) return 0; return p.length===3?p[0]*3600+p[1]*60+p[2]:p.length===2?p[0]*60+p[1]:0; }
 function fmtT(sec){ sec=Math.max(0,Math.round(sec)); const h=Math.floor(sec/3600), m=Math.floor(sec%3600/60), s=sec%60; return h?`${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`:`${m}:${String(s).padStart(2,'0')}`; }
 function fmtP(spk){ spk=Math.max(120,Math.round(spk)); return `${Math.floor(spk/60)}:${String(spk%60).padStart(2,'0')}`; }
+// 시속(km/h): 트레드밀에서 바로 쓰게 페이스 옆에 같이 표기
+function kmh(spk){ spk=Math.max(120,Math.round(spk)); return (3600/spk).toFixed(1); }
+// 훈련 내용 글 속의 페이스(예: 6:10, 5:30/km) 뒤에 시속을 붙여 보여줌. 이미 만든 계획에도 적용되도록 화면에 그릴 때 붙임
+function withKmh(s){
+  return String(s||'').replace(/(?<![\d:])([1-9]\d?):([0-5]\d)(?![\d:])(\/km)?(?!\s*·?\s*시속)/g, (m,mm,ss)=>{ const sec=+mm*60+(+ss); return sec>=150&&sec<=720 ? `${m} · 시속 ${kmh(sec)}` : m; });
+}
 function evKm(ev){ ev=String(ev||''); const s=ev.toUpperCase(); if(s.includes('FULL')||/풀/.test(ev)) return 42.195; if(s.includes('HALF')||/하프/.test(ev)) return 21.0975; const m=ev.match(/(\d+(\.\d+)?)/); return m?parseFloat(m[1]):0; }
 // 대회 종목: 대회 정보의 종목 + 이 대회 참가자들이 신청한 종목 (같은 거리는 하나로, 긴 거리부터, 3km 미만 제외)
 function raceEventsFor(r){ const K=e=>normalizeEventKey_(String(e||'')), seen=new Set(), out=[];
@@ -7348,9 +7356,9 @@ $('pTabs').onclick=e=>{ const c=e.target.closest('.chip'); if(!c) return; tab=c.
 function renderGoal(){
   $('weeksLeft').textContent=`대회까지 ${P.weeks.length}주`;
   $('diag').innerHTML=P.diag;
-  $('goals').innerHTML=P.goals.map((g,i)=>`<button type="button" class="goal${P.goalIdx===i?' on':''}" data-i="${i}"><div class="l">${g.label}</div><div class="v">${fmtT(g.sec)}</div><div class="p">${fmtP(g.sec/P.target.dist)}/km</div></button>`).join('');
+  $('goals').innerHTML=P.goals.map((g,i)=>`<button type="button" class="goal${P.goalIdx===i?' on':''}" data-i="${i}"><div class="l">${g.label}</div><div class="v">${fmtT(g.sec)}</div><div class="p">${fmtP(g.sec/P.target.dist)}/km</div><div class="p kh">시속 ${kmh(g.sec/P.target.dist)}</div></button>`).join('');
   $('gH').value=Math.floor(P.goalSec/3600); $('gM').value=Math.floor(P.goalSec%3600/60); $('gS').value=P.goalSec%60;
-  const z=zones(); $('zones').innerHTML=[['마라톤',z.mp],['조깅·LSD',z.easy],['템포',z.tempo],['인터벌',z.interval]].map(([k,v])=>`<div class="zone"><div class="k">${k}</div><div class="v">${fmtP(v)}</div></div>`).join('');
+  const z=zones(); $('zones').innerHTML=[['마라톤',z.mp],['조깅·LSD',z.easy],['템포',z.tempo],['인터벌',z.interval]].map(([k,v])=>`<div class="zone"><div class="k">${k}</div><div class="v">${fmtP(v)}</div><div class="kh">시속 ${kmh(v)}</div></div>`).join('');
   $('wDays').value=String(P.weeklyDays); $('wReason').innerHTML=`추천 <b>주 ${P.recDays}회</b> · ${P.recReason}`;
   $('days7').innerHTML=DOW.map((n,i)=>`<div class="dbox"><b>${n}</b><select data-i="${i}" class="role-${P.roles[i]}" aria-label="${n}요일 훈련">${[['rest','휴식'],['easy','조깅'],['point','포인트'],['long','롱런']].map(([v,l])=>`<option value="${v}" ${P.roles[i]===v?'selected':''}>${l}</option>`).join('')}</select></div>`).join('');
   renderAiState(); renderAiOut();
@@ -7377,7 +7385,7 @@ function renderWeeks(){
     return `<div class="week${wi===cw?' now':''}${wi<cw?' past':''}" id="wk${wi}"><button type="button" class="week-h" data-w="${wi}" aria-expanded="${open}"><span class="wn">${w.no}주</span><span>${wi===cw?'<span class="now-pill">이번 주</span>':''}<span class="ph ${w.cls}">${w.phase}</span><div class="mono wd">${mdd(mon)}~${mdd(sun)}</div></span><span class="km">계획 ${plan.toFixed(0)}km<br>완료 <b>${done.toFixed(1)}</b>km</span></button>
       <div class="wbar"><i style="width:${plan?Math.min(100,done/plan*100):0}%"></i></div>
       ${open?`<div class="daylist">${w.days.filter(d=>d.type!=='none').map((d,_)=>{ const di=w.days.indexOf(d), dt=new Date(d.date);
-        return `<div class="day ${d.type}${d.done?' done':''}${d.date===t?' today':''}"><div class="dt"><b>${DOW[dow0(dt)]}</b>${mdd(dt)}</div><div style="min-width:0"><div class="tt">${d.type!=='rest'?`<span class="tag ${d.type}">${{easy:'조깅',point:'포인트',long:'롱런',race:'대회'}[d.type]}</span>`:''}${esc(d.title)}</div><div class="ds">${esc(d.desc)}${d.done&&d.actKm?` · <b style="color:var(--green)">${d.actKm}km${d.actMin?` ${d.actMin}분`:''}</b>`:''}</div></div>
+        return `<div class="day ${d.type}${d.done?' done':''}${d.date===t?' today':''}"><div class="dt"><b>${DOW[dow0(dt)]}</b>${mdd(dt)}</div><div style="min-width:0"><div class="tt">${d.type!=='rest'?`<span class="tag ${d.type}">${{easy:'조깅',point:'포인트',long:'롱런',race:'대회'}[d.type]}</span>`:''}${esc(d.title)}</div><div class="ds">${esc(withKmh(d.desc))}${d.done&&d.actKm?` · <b style="color:var(--green)">${d.actKm}km${d.actMin?` ${d.actMin}분`:''}</b>`:''}</div></div>
           <div class="dact">${d.type!=='rest'?`<button type="button" class="ck${d.done?' on':''}" data-w="${wi}" data-d="${di}" aria-label="완료 표시">✓</button>`:''}${d.type!=='race'?`<button type="button" class="ed" data-w="${wi}" data-d="${di}" aria-label="고치기">✎</button>`:''}</div></div>`; }).join('')}</div>`:''}</div>`; }).join('');
 }
 $('weeks').onclick=e=>{
@@ -7417,12 +7425,12 @@ $('replanBtn').onclick=()=>{ const cw=curWeekIdx();
 
 function renderRace(){
   const dist=P.target.dist, avg=P.goalSec/dist, step=dist>=20?5:dist>=10?2:1, rows=[];
-  $('raceSum').textContent=`목표 ${fmtT(P.goalSec)} · ${fmtP(avg)}/km`;
+  $('raceSum').textContent=`목표 ${fmtT(P.goalSec)} · ${fmtP(avg)}/km · 시속 ${kmh(avg)}`;
   let a=0; while(a<dist-1e-9){ const b=Math.min(dist,a+step); let f=1; if(dist>=40){ f=b<=5?1.012:b<=30?.998:.996; }
     let tip='급수대에서 한 모금, 호흡 안정', gel=false;
     if(dist>=25){ if(b===5) tip='초반 흥분 자제, 몸 푸는 속도'; else if(b===10){tip='에너지 젤 1 + 급수';gel=true;} else if(b===20){tip='에너지 젤 2, 어깨 힘 빼고 리듬 유지';gel=true;} else if(b===30&&dist-b>5){tip='카페인 젤 3 — 여기부터 진짜 레이스';gel=true;} else if(b===35&&dist-b>3) tip='보폭보다 발구름(케이던스) 유지'; if(dist-b<1e-9) tip='남은 힘 다 쓰는 마지막 스퍼트'; }
     else if(dist>=20&&b===10){ tip='에너지 젤 1, 후반 가속 준비'; gel=true; }
-    rows.push(`<tr class="${gel?'gel':''}"><td class="m">${+a.toFixed(1)}~${+b.toFixed(1)}</td><td class="m">${fmtP(avg*f)}</td><td class="m"><b>${fmtT(b*avg)}</b></td><td class="tip">${tip}</td></tr>`); a=b; }
+    rows.push(`<tr class="${gel?'gel':''}"><td class="m">${+a.toFixed(1)}~${+b.toFixed(1)}</td><td class="m">${fmtP(avg*f)}<div class="kh">${kmh(avg*f)}</div></td><td class="m"><b>${fmtT(b*avg)}</b></td><td class="tip">${tip}</td></tr>`); a=b; }
   $('splits').innerHTML=rows.join('');
   $('carbo').innerHTML=(dist>=20?['3일 전부터 식사의 탄수화물 비중을 70% 정도로','처음 먹어 보는 보충제·기름진 음식·섬유질 많은 음식 피하기','전날 물 1.5~2L를 나눠 마시고 술은 마시지 않기','출발 3시간 전까지 소화 잘되는 탄수화물로 식사']:['전날 평소대로 먹되 기름진 음식 피하기','출발 2~3시간 전 가벼운 탄수화물 식사','워밍업 조깅 10~15분 + 짧은 질주']).map(x=>`<li>${x}</li>`).join('');
   const ks=Object.keys(P.checklist); $('clCount').textContent=`${ks.filter(k=>P.checklist[k]).length}/${ks.length}`;
@@ -7434,10 +7442,10 @@ $('clAdd').onclick=()=>{ const v=$('clNew').value.trim(); if(!v) return; P.check
 function renderLog(){
   let plan=0, act=0, ses=0, done=0, min=0, minKm=0; const rows=[], bars=[];
   P.weeks.forEach(w=>{ let wp=0, wa=0; w.days.forEach(d=>{ if(d.type==='rest'||d.type==='none') return; ses++; wp+=+d.km||0; if(d.done){ done++; const k=+d.actKm||+d.km||0; wa+=k; if(d.actMin){ min+=d.actMin; minKm+=k; } rows.push({w,d,k}); } }); plan+=wp; act+=wa; bars.push({no:w.no,wp,wa}); });
-  $('logTiles').innerHTML=[['계획 거리',plan.toFixed(0),'km'],['실제 거리',act.toFixed(1),'km'],['이행률',ses?Math.round(done/ses*100):0,`% · ${done}/${ses}`],['평균 페이스',minKm?fmtP(min*60/minKm):'—',minKm?'/km':'']].map(([k,v,u])=>`<div class="tile"><div class="k">${k}</div><div class="v">${v}<small> ${u}</small></div></div>`).join('');
+  $('logTiles').innerHTML=[['계획 거리',plan.toFixed(0),'km'],['실제 거리',act.toFixed(1),'km'],['이행률',ses?Math.round(done/ses*100):0,`% · ${done}/${ses}`],['평균 페이스',minKm?fmtP(min*60/minKm):'—',minKm?`/km · 시속 ${kmh(min*60/minKm)}`:'']].map(([k,v,u])=>`<div class="tile"><div class="k">${k}</div><div class="v">${v}<small> ${u}</small></div></div>`).join('');
   const mx=Math.max(10,...bars.map(b=>Math.max(b.wp,b.wa)));
   $('logBars').innerHTML=bars.map(b=>`<div class="bar-r"><b>${b.no}주</b><div class="bar"><i class="p" style="width:${b.wp/mx*100}%"></i><i class="a" style="width:${b.wa/mx*100}%"></i></div><span>${b.wa.toFixed(1)}/${b.wp.toFixed(0)}km</span></div>`).join('');
-  $('logList').innerHTML=rows.length?`<table class="sp"><thead><tr><th>날짜</th><th>훈련</th><th>거리</th><th>페이스</th></tr></thead><tbody>${rows.reverse().map(({d,k})=>`<tr><td class="m">${mdd(new Date(d.date))}</td><td>${esc(d.title)}${d.note?`<div class="tip" style="font-size:11px;color:var(--sub)">${esc(d.note)}</div>`:''}</td><td class="m">${k}km</td><td class="m">${d.actMin&&k?fmtP(d.actMin*60/k):'—'}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">주간 계획에서 ✓ 를 누르면 여기에 쌓여요</div>';
+  $('logList').innerHTML=rows.length?`<table class="sp"><thead><tr><th>날짜</th><th>훈련</th><th>거리</th><th>페이스</th></tr></thead><tbody>${rows.reverse().map(({d,k})=>`<tr><td class="m">${mdd(new Date(d.date))}</td><td>${esc(d.title)}${d.note?`<div class="tip" style="font-size:11px;color:var(--sub)">${esc(d.note)}</div>`:''}</td><td class="m">${k}km</td><td class="m">${d.actMin&&k?`${fmtP(d.actMin*60/k)}<div class="kh">${kmh(d.actMin*60/k)}</div>`:'—'}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">주간 계획에서 ✓ 를 누르면 여기에 쌓여요</div>';
 }
 
 // ===================== 제미나이 (회원 각자 키, 이 기기에만 저장) =====================
@@ -7568,10 +7576,10 @@ const num=v=>+v||0;
 function pcRace(b){
   b.onchange=null;
   const PR=[['5k','5K',5],['10k','10K',10],['half','하프',21.0975],['full','풀',42.195]], d=pcS.race||{};
-  const planHint = P ? `<div class="pc-desc" style="margin-top:-6px">내 계획 목표: <b>${esc(P.target.event)} ${fmtT(P.goalSec)}</b> · ${fmtP(P.goalSec/P.target.dist)}/km</div>` : '';
+  const planHint = P ? `<div class="pc-desc" style="margin-top:-6px">내 계획 목표: <b>${esc(P.target.event)} ${fmtT(P.goalSec)}</b> · ${fmtP(P.goalSec/P.target.dist)}/km · 시속 ${kmh(P.goalSec/P.target.dist)}</div>` : '';
   b.innerHTML=`<p class="pc-desc">거리별 목표 완주 시간을 넣으면 평균 페이스를 계산해요.</p>${planHint}`+PR.map(([id,l,km])=>{ const x=d[id]||{};
     return `<div class="pc-card"><div class="pc-card-h"><b>${l}</b><span id="pcr-${id}"></span></div><div class="pc-row"><input class="pc-in" type="number" inputmode="numeric" placeholder="시" data-id="${id}" data-f="h" value="${x.h||''}"><span>:</span><input class="pc-in" type="number" inputmode="numeric" placeholder="분" data-id="${id}" data-f="m" value="${x.m||''}"><span>:</span><input class="pc-in" type="number" inputmode="numeric" placeholder="초" data-id="${id}" data-f="s" value="${x.s||''}"></div></div>`; }).join('');
-  const upd=()=>PR.forEach(([id,,km])=>{ const x=(pcS.race||{})[id]||{}, t=num(x.h)*3600+num(x.m)*60+num(x.s); $('pcr-'+id).textContent=t>0?pcP(t/km)+'/km':'—'; });
+  const upd=()=>PR.forEach(([id,,km])=>{ const x=(pcS.race||{})[id]||{}, t=num(x.h)*3600+num(x.m)*60+num(x.s); $('pcr-'+id).textContent=t>0?`${pcP(t/km)}/km · 시속 ${(km/(t/3600)).toFixed(1)}`:'—'; });
   b.onclick=null;
   b.oninput=e=>{ const t=e.target; if(!t.dataset.id) return; pcS.race=pcS.race||{}; pcS.race[t.dataset.id]=pcS.race[t.dataset.id]||{}; pcS.race[t.dataset.id][t.dataset.f]=t.value; pcSave(); upd(); }; upd();
 }
@@ -7598,6 +7606,7 @@ function pcTri(b){
     if(t.target==='dist'){ el.textContent=p>0&&tt>0?(tt/p).toFixed(2)+' km':'—'; }
     else if(t.target==='pace'){ el.textContent=d>0&&tt>0?pcP(tt/d)+' /km':'—'; if(d>0&&tt>0) sub=`시속 ${(d/(tt/3600)).toFixed(1)}km`; }
     else { el.textContent=d>0&&p>0?pcT(d*p):'—'; }
+    if(t.target!=='pace' && p>0) sub=`페이스 ${pcP(p)}/km = 시속 ${(3600/p).toFixed(1)}km`;
     el2.textContent=sub; };
   b.onclick=e=>{ const x=e.target.closest('[data-tg]'); if(!x) return; t.target=x.dataset.tg; pcSave(); draw(); };
   b.onchange=e=>{ const x=e.target; if(x.dataset.f!=='distPick'||!x.value) return; t.dist=x.value; pcSave(); const i=b.querySelector('[data-f="dist"]'); if(i) i.value=t.dist; x.value=''; upd(); };
@@ -7623,9 +7632,19 @@ function pcTrack(b){
 }
 function pcTread(b){
   b.onchange=null;
-  const t=pcS.tread=Object.assign({kph:'10'},pcS.tread||{});
+  const t=pcS.tread=Object.assign({kph:'10',mode:'kph',pm:'6',ps:'0'},pcS.tread||{});
+  const modeBar=()=>`<div class="pc-toggle"><button type="button" data-tm="kph" class="${t.mode!=='pace'?'on':''}">속도 → 페이스</button><button type="button" data-tm="pace" class="${t.mode==='pace'?'on':''}">페이스 → 속도</button></div>`;
+  // 페이스(분'초")를 넣으면 트레드밀 속도(km/h)로
+  const drawPace=()=>{ b.innerHTML=`${modeBar()}<p class="pc-desc">분'초" 페이스를 넣으면 트레드밀에 맞출 속도(km/h)로 바꿔줘요.</p>
+    <div class="pc-f"><div class="pc-lb">페이스 (분'초"/km)</div><div class="pc-row two"><input class="pc-in" type="number" inputmode="numeric" placeholder="분" data-f="pm" value="${esc(t.pm)}"><span>'</span><input class="pc-in" type="number" inputmode="numeric" placeholder="초" data-f="ps" value="${esc(t.ps)}"><span>"</span></div></div>
+    <div class="pc-result"><div class="k">트레드밀 속도</div><div class="v" id="tmKv"></div><div class="k" id="tmKs" style="margin-top:4px"></div></div>`; updPace(); };
+  const updPace=()=>{ const p=num(t.pm)*60+num(t.ps), k=p>0?3600/p:0;
+    $('tmKv').innerHTML=k>0?`${k.toFixed(1)} <small style="font-size:14px">km/h</small>`:'—';
+    $('tmKs').textContent=k>0?`정확히 ${k.toFixed(2)}km/h · 1km ${pcP(p)} · 10km ${pcT(p*10)}`:''; };
+  b.onclick=e=>{ const x=e.target.closest('[data-tm]'); if(!x) return; t.mode=x.dataset.tm; pcSave(); (t.mode==='pace'?drawPace:draw)(); };
+  b.oninput=e=>{ const x=e.target; if(t.mode!=='pace'||!x.dataset.f) return; t[x.dataset.f]=x.value; pcSave(); updPace(); };
   const draw=()=>{ const k=parseFloat(t.kph)||0, w=Math.floor(k), dc=Math.round((k-w)*10);
-    b.innerHTML=`<p class="pc-desc">위아래로 굴려 트레드밀 속도를 고르면 페이스로 바꿔줘요.</p>
+    b.innerHTML=`${modeBar()}<p class="pc-desc">위아래로 굴려 트레드밀 속도를 고르면 페이스로 바꿔줘요.</p>
     <div class="tm"><div><div class="pc-lb">속도</div><div class="sp" id="tmSp">${k.toFixed(1)}<small>km/h</small></div><div class="h">눌러서 직접 입력</div></div>
       <div class="drum-wrap"><div class="drum"><div class="drum-sel"></div><div class="drum-sc" id="drW"></div></div><b style="color:var(--faint)">.</b><div class="drum"><div class="drum-sel"></div><div class="drum-sc" id="drD"></div></div></div></div>
     <div class="pc-result"><div class="k">페이스</div><div class="v">${k>0?pcP(3600/k)+' <small style="font-size:14px">/km</small>':'—'}</div><div class="k" style="margin-top:4px">${k>0?`10km ${pcT(36000/k)} · 하프 ${pcT(21.0975*3600/k)}`:''}</div></div>`;
@@ -7636,7 +7655,7 @@ function pcTread(b){
     drum('drD',Array.from({length:10},(_,i)=>i),dc,v=>{ t.kph=(w+v/10).toFixed(1); pcSave(); draw(); });
     $('tmSp').onclick=()=>{ $('tmSp').outerHTML=`<input class="pc-in" type="number" step="0.1" id="tmIn" value="${t.kph}" style="width:110px;font-size:22px">`; const i=$('tmIn'); i.focus(); const ok=()=>{ const v=parseFloat(i.value); if(!isNaN(v)&&v>0){ t.kph=v.toFixed(1); pcSave(); } draw(); }; i.onblur=ok; i.onkeydown=e=>{ if(e.key==='Enter') i.blur(); }; };
   };
-  b.onclick=null; b.oninput=null; draw();
+  (t.mode==='pace'?drawPace:draw)();
 }
 
 
