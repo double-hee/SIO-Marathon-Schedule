@@ -7645,7 +7645,7 @@ function openCalc(){ sheet(`<div class="sheet-h"><h3>계산기</h3><button class
   <div class="pc-tabs" id="pcTabs">${[['race','목표 기록'],['tri','거리·페이스·시간'],['track','트랙 1랩'],['tread','트레드밀']].map(([k,l])=>`<button type="button" class="pc-tab${pcTab===k?' on':''}" data-k="${k}">${l}</button>`).join('')}</div><div id="pcBody"></div>`,()=>{
   $('pcX').onclick=closeSheet; $('pcTabs').onclick=e=>{ const b=e.target.closest('.pc-tab'); if(!b) return; pcTab=b.dataset.k; pcS.tab=pcTab; pcSave(); $('pcTabs').querySelectorAll('.pc-tab').forEach(x=>x.classList.toggle('on',x===b)); pcRender(); }; pcRender(); }); }
 $('calcFab').onclick=openCalc;
-function pcRender(){ ({race:pcRace, tri:pcTri, track:pcTrack, tread:pcTread})[pcTab]($('pcBody')); }
+function pcRender(){ const b=$('pcBody'); selOnTap(b); ({race:pcRace, tri:pcTri, track:pcTrack, tread:pcTread})[pcTab](b); }
 // 입력하면 결과만 다시 그림 (입력 칸은 그대로 → 커서 유지)
 const num=v=>+v||0;
 function pcRace(b){
@@ -7658,10 +7658,14 @@ function pcRace(b){
   b.onclick=null;
   b.oninput=e=>{ const t=e.target; if(!t.dataset.id) return; pcS.race=pcS.race||{}; pcS.race[t.dataset.id]=pcS.race[t.dataset.id]||{}; pcS.race[t.dataset.id][t.dataset.f]=t.value; pcSave(); upd(); }; upd();
 }
-// 거리·길이 칸(data-sel)을 처음 누르면 전체 선택 → 바로 새 숫자로 입력 (한 번 더 누르면 커서 이동)
-function selOnTap(b){ if(b._selOnTap) return; b._selOnTap=true; let fresh=false;
-  b.addEventListener('focusin',e=>{ if(e.target.hasAttribute&&e.target.hasAttribute('data-sel')){ fresh=true; e.target.select(); } });
-  b.addEventListener('click',e=>{ const x=e.target; if(x.hasAttribute&&x.hasAttribute('data-sel')&&fresh){ fresh=false; x.select(); } }); }
+// 계산기의 모든 입력 칸: 처음 누르면 숫자 전체 선택 → 바로 새 숫자로 입력 (한 번 더 누르면 커서 이동)
+const isSelIn=x=>x && x.tagName==='INPUT' && x.classList && x.classList.contains('pc-in');
+function selOnTap(b){ if(b._selOnTap) return; b._selOnTap=true; let fresh=null;
+  const sel=x=>{ try{ x.select(); }catch(e){} try{ x.setSelectionRange(0, String(x.value).length); }catch(e){} };
+  b.addEventListener('focusin',e=>{ if(isSelIn(e.target)){ fresh=e.target; sel(e.target); } });
+  // 모바일은 손가락을 뗄 때 커서를 다시 놓아 선택이 풀리므로 첫 클릭·터치 끝에서 한 번 더 선택
+  const again=e=>{ const x=e.target; if(isSelIn(x)&&fresh===x){ fresh=null; setTimeout(()=>sel(x),0); } };
+  b.addEventListener('mouseup',again); b.addEventListener('touchend',again); b.addEventListener('click',again); }
 function pcTri(b){
   // 구할 값은 항상 맨 아래. 거리는 칸을 눌러 바로 입력하거나, 오른쪽 드롭다운에서 자주 쓰는 거리(km)를 고름. 입력값은 이 기기에 기억
   const PRE=['5','10','21.0975','42.195'];
