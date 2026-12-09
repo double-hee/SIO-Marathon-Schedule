@@ -2324,7 +2324,7 @@ function clockCheck_(){
   try{
     if(!state.user || document.getElementById('shell').style.display==='none' || document.hidden) return;
     const sig=clockSig_(); if(CLOCK_SIG_===null){ CLOCK_SIG_=sig; return; }
-    if(sig!==CLOCK_SIG_){ CLOCK_SIG_=sig; renderMine(); renderRaces(); }
+    if(sig!==CLOCK_SIG_){ CLOCK_SIG_=sig; renderMine(); renderRaces(); if(state.activeRace && document.getElementById('raceOverlay').classList.contains('show')) renderRaceBell_(state.activeRace); }
     renderApplyBar_();   // '10분 뒤 시작' 같은 문구는 분 단위로 바뀜
   }catch(e){}
 }
@@ -4089,15 +4089,21 @@ async function syncInterests_(){
   refreshInterestViews_();
 }
 function raceUpcoming_(r){ const d=daysUntil_(r.raceDate); return d===null || d>=0; }
+// 🔔는 신청 시작 시각 전까지만 보임 (신청 기간이 아직 없으면 정해질 때까지 보임)
+function raceBellVisible_(r){
+  if(!r || !raceUpcoming_(r)) return false;
+  const st=applyStarts_(r);
+  return !st.length || st.some(s=>startMs_(s)>Date.now());
+}
 function bellBtnHtml_(r){
-  if(!raceUpcoming_(r) && !INTEREST_.has(r.id)) return '';
+  if(!raceBellVisible_(r)) return '';
   const on=INTEREST_.has(r.id);
   return `<button type="button" class="bell-btn${on?' on':''}" data-bell="${escapeHtml(r.id)}" aria-pressed="${on}" title="${on?'신청 알림 해제':'신청 시작 전에 알림 받기'}">${BELL_SVG_}${on?'알림 켬':'신청 알림'}</button>`;
 }
 const BELL_SVG_ = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.6a4.6 4.6 0 0 0-4.6 4.6v2.9L4 12.8V14h12v-1.2l-1.4-2.7V7.2A4.6 4.6 0 0 0 10 2.6Z" fill="currentColor" fill-opacity=".0" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.2 16a1.9 1.9 0 0 0 3.6 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
 function renderRaceBell_(race){
   const b=document.getElementById('raceBellBtn'); if(!b) return;
-  const show=!!race && (raceUpcoming_(race) || INTEREST_.has(race.id));
+  const show=raceBellVisible_(race);
   b.hidden=!show; if(!show) return;
   const on=INTEREST_.has(race.id);
   b.dataset.bell=race.id; b.classList.toggle('on', on);
