@@ -7391,7 +7391,7 @@ function renderWeeks(){
 $('weeks').onclick=e=>{
   if(e.target.closest('#pastTg')){ showPast=!showPast; renderWeeks(); return; }
   const h=e.target.closest('.week-h'); if(h){ const i=+h.dataset.w; openWeeks.has(i)?openWeeks.delete(i):openWeeks.add(i); renderWeeks(); return; }
-  const ck=e.target.closest('.ck'); if(ck){ const d=P.weeks[+ck.dataset.w].days[+ck.dataset.d]; if(d.done){ d.done=false; save(); renderWeeks(); } else openDone(+ck.dataset.w,+ck.dataset.d); return; }
+  const ck=e.target.closest('.ck'); if(ck){ openDone(+ck.dataset.w,+ck.dataset.d); return; }   // 완료한 날도 창을 열어 입력한 기록을 보여주고 고치거나 취소
   const ed=e.target.closest('.ed'); if(ed) openEdit(+ed.dataset.w,+ed.dataset.d);
 };
 $('toNow').onclick=()=>{ const i=curWeekIdx(); openWeeks.add(i); renderWeeks(); $('wk'+i).scrollIntoView({behavior:'smooth',block:'start'}); };
@@ -7401,11 +7401,16 @@ function sheet(html, onReady){ $('sheet').innerHTML=html; $('sheetBg').hidden=fa
 function closeSheet(){ $('sheetBg').hidden=true; $('sheet').innerHTML=''; }
 $('sheetBg').addEventListener('click',e=>{ if(e.target===$('sheetBg')) closeSheet(); });
 function openDone(wi,di){ const d=P.weeks[wi].days[di], z=zones(), estMin=Math.round(d.km*(d.type==='easy'||d.type==='long'?z.easy:z.mp)/60);
-  sheet(`<h3>${DOW[dow0(new Date(d.date))]}요일 ${esc(d.title)} 완료</h3>
-    <div class="row2"><div class="field"><label class="lb" for="dKm">실제 거리 (km)</label><input class="in" type="number" step="0.1" id="dKm" value="${d.km||''}"></div><div class="field"><label class="lb" for="dMin">걸린 시간 (분)</label><input class="in" type="number" id="dMin" value="${estMin||''}"></div></div>
-    <div class="field"><label class="lb" for="dNote">메모</label><input class="in" id="dNote" placeholder="컨디션, 날씨 등"></div>
-    <div class="acts"><button class="btn" type="button" id="sCancel">취소</button><button class="btn pri" type="button" id="sOk">완료</button></div>`,()=>{
-    $('sCancel').onclick=closeSheet; $('sOk').onclick=()=>{ d.done=true; d.actKm=parseFloat($('dKm').value)||d.km; d.actMin=parseInt($('dMin').value)||0; d.note=$('dNote').value.trim(); save(); closeSheet(); renderWeeks(); }; }); }
+  // 이미 완료한 날이면 입력해 둔 실제 거리·시간·메모를 그대로 보여줌
+  const km = d.done ? (d.actKm ?? d.km) : d.km, mn = d.done ? (d.actMin || '') : estMin;
+  sheet(`<h3>${DOW[dow0(new Date(d.date))]}요일 ${esc(d.title)} ${d.done?'기록':'완료'}</h3>
+    ${d.desc?`<div class="sub" style="margin:-4px 0 10px; white-space:pre-line">${esc(withKmh(d.desc))}</div>`:''}
+    <div class="row2"><div class="field"><label class="lb" for="dKm">실제 거리 (km)</label><input class="in" type="number" step="0.1" id="dKm" value="${km||''}"></div><div class="field"><label class="lb" for="dMin">걸린 시간 (분)</label><input class="in" type="number" id="dMin" value="${mn||''}"></div></div>
+    <div class="field"><label class="lb" for="dNote">메모</label><input class="in" id="dNote" placeholder="컨디션, 날씨 등" value="${esc(d.note||'')}"></div>
+    <div class="acts">${d.done?'<button class="btn" type="button" id="sUndo" style="margin-right:auto;color:var(--clay)">완료 취소</button>':''}<button class="btn" type="button" id="sCancel">닫기</button><button class="btn pri" type="button" id="sOk">${d.done?'저장':'완료'}</button></div>`,()=>{
+    $('sCancel').onclick=closeSheet;
+    const u=$('sUndo'); if(u) u.onclick=()=>{ d.done=false; save(); closeSheet(); renderWeeks(); toast('완료를 취소했어요 · 입력한 기록은 남겨 둘게요'); };
+    $('sOk').onclick=()=>{ d.done=true; d.actKm=parseFloat($('dKm').value)||d.km; d.actMin=parseInt($('dMin').value)||0; d.note=$('dNote').value.trim(); save(); closeSheet(); renderWeeks(); }; }); }
 function openEdit(wi,di){ const w=P.weeks[wi], d=w.days[di];
   sheet(`<h3>${w.no}주차 ${DOW[di]}요일 고치기</h3>
     <div class="row2"><div class="field"><label class="lb" for="eType">종류</label><select class="in" id="eType">${[['rest','휴식'],['easy','조깅'],['point','포인트 훈련'],['long','롱런']].map(([v,l])=>`<option value="${v}" ${d.type===v?'selected':''}>${l}</option>`).join('')}</select></div><div class="field"><label class="lb" for="eKm">거리 (km)</label><input class="in" type="number" step="0.5" id="eKm" value="${d.km}"></div></div>
