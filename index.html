@@ -4294,7 +4294,7 @@ function renderAlertPanel_(){
       <select class="al-sel${pf.every?'':' off'}" id="alEvery" aria-label="반복 간격">${EVERY_CHOICES_.map(([m,l])=>`<option value="${m}" ${(pf.every||0)===m?'selected':''}>${l}</option>`).join('')}</select>
       ${pf.every?`<select class="al-sel" id="alCount" aria-label="반복 횟수">${[2,3,4,5].map(c=>`<option value="${c}" ${(pf.count||3)===c?'selected':''}>총 ${c}번</option>`).join('')}</select>`:''}</span></div>
     ${pf.every?`<div class="al-rep">${repeatTimesText_(pf)} · 알림을 누르면 남은 반복은 멈춰요</div>`:''}
-    ${(!r && pon)?`<div class="al-row2"><span class="k">이 폰</span><span class="v"><span class="al-dev on">알림 켜짐 ✓</span><button type="button" class="al-link" id="alTest">시험 알림</button><button type="button" class="al-link" id="alOff">끄기</button></span></div>`:''}
+    ${(!r && pon)?`<div class="al-row2"><span class="k">이 폰</span><span class="v"><span class="al-dev on">알림 켜짐 ✓</span>${isAdmin_()?'<button type="button" class="al-link" id="alTest">시험 알림</button>':''}<button type="button" class="al-link" id="alOff">끄기</button></span></div>`:''}
   </div>`;
   // ③ 알림 켠 대회 (헤더 🔔로 열었을 때)
   if(!r){
