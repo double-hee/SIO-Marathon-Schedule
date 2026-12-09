@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sio-app-v3';
+const CACHE_NAME = 'sio-app-v4';
 const APP_SHELL = [
   './',
   './index.html',
@@ -56,7 +56,7 @@ self.addEventListener('push', (e) => {
   const opts = {
     body: d.body || '',
     icon: 'icon-192.png',
-    badge: 'icon-192.png',
+    badge: 'badge-96.png',            // 안드로이드 상태바용 한 색 실루엣 (SIO 알약)
     tag: d.tag || 'sio',
     renotify: true,
     requireInteraction: true,          // 눌러서 확인하기 전까지 남겨 둠 (지원하는 폰에서)
