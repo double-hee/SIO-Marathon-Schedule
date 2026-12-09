@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sio-app-v2';
+const CACHE_NAME = 'sio-app-v3';
 const APP_SHELL = [
   './',
   './index.html',
@@ -43,5 +43,46 @@ self.addEventListener('fetch', (e) => {
 
     const cached = await cache.match(e.request);
     return cached || networkPromise || fetch(e.request);
+  })());
+});
+
+// ===== 신청 알림 (FCM 데이터 메시지) =====
+// Apps Script가 보낸 {title, body, link(신청 사이트), appLink(앱의 대회 상세), tag}를 알림으로 띄움
+self.addEventListener('push', (e) => {
+  let d = {};
+  try { const j = e.data ? e.data.json() : {}; d = j.data || (j.notification ? { ...j.notification, ...(j.data || {}) } : j); }
+  catch (_) { d = { body: e.data ? e.data.text() : '' }; }
+  const link = d.link || './', appLink = d.appLink || link;
+  const opts = {
+    body: d.body || '',
+    icon: 'icon-192.png',
+    badge: 'icon-192.png',
+    tag: d.tag || 'sio',
+    renotify: true,
+    requireInteraction: true,          // 눌러서 확인하기 전까지 남겨 둠 (지원하는 폰에서)
+    vibrate: [300, 120, 300, 120, 300],
+    data: { link, appLink }
+  };
+  if (link !== appLink) opts.actions = [{ action: 'site', title: '신청 사이트' }, { action: 'app', title: '앱에서 보기' }];
+  e.waitUntil(self.registration.showNotification(d.title || 'SIO 신청 알림', opts));
+});
+
+// 알림을 누르면 신청 사이트를 엶. '앱에서 보기'를 누르면 앱의 대회 상세
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const data = e.notification.data || {};
+  const target = new URL((e.action === 'app' ? data.appLink : data.link) || './', self.registration.scope).href;
+  e.waitUntil((async () => {
+    if (target.startsWith(self.registration.scope)) {   // 앱 안의 주소면 열려 있는 앱 창을 씀
+      const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      for (const c of list) {
+        if (c.url.startsWith(self.registration.scope) && 'focus' in c) {
+          await c.focus();
+          c.postMessage({ sioLink: target });
+          return;
+        }
+      }
+    }
+    return self.clients.openWindow(target);
   })());
 });
