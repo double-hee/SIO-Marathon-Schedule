@@ -1,4 +1,5 @@
-const CACHE_NAME = 'sio-app-v4';
+const CACHE_NAME = 'sio-app-v5';
+const API_URL = 'https://script.google.com/macros/s/AKfycbzBVJf0N2LOS__B7oF7O9H2oNrTTrrtYaYnM0P4udjsI6mF42Eci4_bRX2fnviRAU_D/exec';
 const APP_SHELL = [
   './',
   './index.html',
@@ -61,9 +62,10 @@ self.addEventListener('push', (e) => {
     renotify: true,
     requireInteraction: true,          // 눌러서 확인하기 전까지 남겨 둠 (지원하는 폰에서)
     vibrate: [300, 120, 300, 120, 300],
-    data: { link, appLink }
+    data: { link, appLink, mute: d.mute || '', sig: d.sig || '' }
   };
-  if (link !== appLink) opts.actions = [{ action: 'site', title: '신청 사이트' }, { action: 'app', title: '앱에서 보기' }];
+  if (d.mute) opts.actions = [{ action: 'site', title: link !== appLink ? '신청 사이트' : '앱에서 보기' }, { action: 'stop', title: '반복 그만' }];
+  else if (link !== appLink) opts.actions = [{ action: 'site', title: '신청 사이트' }, { action: 'app', title: '앱에서 보기' }];
   e.waitUntil(self.registration.showNotification(d.title || 'SIO 신청 알림', opts));
 });
 
@@ -71,8 +73,11 @@ self.addEventListener('push', (e) => {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const data = e.notification.data || {};
+  // 반복 알림: 어떤 식으로든 누르면 이 대회의 남은 반복을 멈춤
+  const mute = data.mute ? fetch(API_URL + '?action=mute&m=' + encodeURIComponent(data.mute) + '&s=' + encodeURIComponent(data.sig), { mode: 'no-cors' }).catch(() => {}) : Promise.resolve();
+  if (e.action === 'stop') { e.waitUntil(mute); return; }
   const target = new URL((e.action === 'app' ? data.appLink : data.link) || './', self.registration.scope).href;
-  e.waitUntil((async () => {
+  e.waitUntil(Promise.all([mute, (async () => {
     if (target.startsWith(self.registration.scope)) {   // 앱 안의 주소면 열려 있는 앱 창을 씀
       const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       for (const c of list) {
@@ -84,5 +89,5 @@ self.addEventListener('notificationclick', (e) => {
       }
     }
     return self.clients.openWindow(target);
-  })());
+  })()]));
 });

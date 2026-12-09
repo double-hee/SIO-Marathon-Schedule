@@ -1004,6 +1004,8 @@
   #alertOverlay .al-chip{padding:7px 12px; border-radius:999px; border:1.5px solid #d9d3c8; background:#fff; color:#6d675e; font:inherit; font-size:13.5px; font-weight:600; cursor:pointer;}
   #alertOverlay .al-chip.on{border-color:#E0A800; background:#FFF1C2; color:#5a4300; font-weight:800;}
   #alertOverlay .al-sel{padding:7px 28px 7px 12px; border-radius:999px; border:1.5px solid #E0A800; background:#FFF1C2 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%235a4300' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center; color:#5a4300; font:inherit; font-size:13.5px; font-weight:800; -webkit-appearance:none; appearance:none; cursor:pointer;}
+  #alertOverlay .al-sel.off{border-color:#d9d3c8; background-color:#fff; color:#6d675e; font-weight:600;}
+  #alertOverlay .al-rep{font-size:12.5px; color:#7A5A00; padding:0 0 10px 68px; margin-top:-4px; border-bottom:1px solid #eee8de; line-height:1.5;}
   #alertOverlay .al-dev{font-weight:700;}
   #alertOverlay .al-dev.on{color:#1F8A5B;} #alertOverlay .al-dev.off{color:#8a8378; font-weight:600;}
   #alertOverlay .al-link{border:none; background:none; padding:4px 2px; color:#6d675e; font:inherit; font-size:13px; text-decoration:underline; cursor:pointer;}
@@ -4070,7 +4072,8 @@ function loadInterestsLocal_(){
   ALERT_PREFS_={...ALERT_DEFAULT_}; try{ Object.assign(ALERT_PREFS_, JSON.parse(localStorage.getItem('sio-alertprefs-'+state.user)||'{}')||{}); }catch(e){}
 }
 // 알림 받는 시각 (사람마다 기억: 이 기기 + 서버. 서버 값으로 폰 알림 시각이 정해짐)
-const ALERT_DEFAULT_ = {eve:true, before:10};
+const ALERT_DEFAULT_ = {eve:true, before:10, every:0, count:3};
+const EVERY_CHOICES_ = [[0,'반복 안 함'],[1,'1분마다'],[3,'3분마다'],[5,'5분마다'],[10,'10분마다']];
 const BEFORE_CHOICES_ = [[0,'정각'],[5,'5분'],[10,'10분'],[30,'30분'],[60,'1시간']];
 let ALERT_PREFS_ = {...ALERT_DEFAULT_};
 function saveAlertPrefsLocal_(){ try{ localStorage.setItem('sio-alertprefs-'+state.user, JSON.stringify(ALERT_PREFS_)); }catch(e){} }
@@ -4238,6 +4241,13 @@ async function refreshPushToken_(){
   }catch(e){}
 }
 function updateAlertBtn_(){ const b=document.getElementById('alertBtn'); if(b) b.classList.toggle('on', pushOn_()); }
+// 반복 설정 요약: 예) 10분 전 · 7분 전 · 4분 전
+function repeatTimesText_(pf){
+  const out=[]; for(let i=0;i<(pf.count||3);i++){ const off=pf.before-i*pf.every; out.push(off>0 ? (off>=60&&off%60===0? off/60+'시간 전' : off+'분 전') : off===0 ? '정각' : (-off)+'분 후'); }
+  return out.join(' · ');
+}
+// 시작 전 알림 시각들 (분, 시작 기준 양수=전)
+function alertOffsets_(){ const pf=ALERT_PREFS_, n=pf.every?(pf.count||3):1, out=[]; for(let i=0;i<n;i++) out.push(pf.before-i*(pf.every||0)); return out; }
 let ALERT_BACK_ = false;   // 목록에서 대회를 눌러 들어왔으면 '‹ 알림 켠 대회'로 돌아가기
 let ALERT_RACE_ = null;   // 대회의 🔔로 열었으면 그 대회 id
 const WD_=['일','월','화','수','목','금','토'];
@@ -4280,6 +4290,10 @@ function renderAlertPanel_(){
     <div class="al-row2"><span class="k">알림 시각</span><span class="v">
       <button type="button" class="al-chip${pf.eve?' on':''}" id="alEve" aria-pressed="${pf.eve}">전날 저녁 8시</button>
       <select class="al-sel" id="alBefore" aria-label="시작 전 알림">${BEFORE_CHOICES_.map(([m,l])=>`<option value="${m}" ${pf.before===m?'selected':''}>${m?l+' 전':'시작 정각'}</option>`).join('')}</select></span></div>
+    <div class="al-row2"><span class="k">반복</span><span class="v">
+      <select class="al-sel${pf.every?'':' off'}" id="alEvery" aria-label="반복 간격">${EVERY_CHOICES_.map(([m,l])=>`<option value="${m}" ${(pf.every||0)===m?'selected':''}>${l}</option>`).join('')}</select>
+      ${pf.every?`<select class="al-sel" id="alCount" aria-label="반복 횟수">${[2,3,4,5].map(c=>`<option value="${c}" ${(pf.count||3)===c?'selected':''}>총 ${c}번</option>`).join('')}</select>`:''}</span></div>
+    ${pf.every?`<div class="al-rep">${repeatTimesText_(pf)} · 알림을 누르면 남은 반복은 멈춰요</div>`:''}
     ${(!r && pon)?`<div class="al-row2"><span class="k">이 폰</span><span class="v"><span class="al-dev on">알림 켜짐 ✓</span><button type="button" class="al-link" id="alTest">시험 알림</button><button type="button" class="al-link" id="alOff">끄기</button></span></div>`:''}
   </div>`;
   // ③ 알림 켠 대회 (헤더 🔔로 열었을 때)
@@ -4303,6 +4317,8 @@ function renderAlertPanel_(){
   }
   $a('alEve').addEventListener('click', ()=>setAlertPrefs_({eve:!ALERT_PREFS_.eve}));
   $a('alBefore').addEventListener('change', ev=>setAlertPrefs_({before:+ev.target.value}));
+  $a('alEvery').addEventListener('change', ev=>setAlertPrefs_({every:+ev.target.value}));
+  const ac=$a('alCount'); if(ac) ac.addEventListener('change', ev=>setAlertPrefs_({count:+ev.target.value}));
   const busy=(id,fn)=>{ const b=$a(id); if(!b) return; b.addEventListener('click', async ()=>{ b.disabled=true; try{ await fn(); }catch(e){ console.error(e); toast('알림을 켜지 못했어요: '+(e&&e.message||e)); } b.disabled=false; renderAlertPanel_(); }); };
   busy('alOn', enablePush_); busy('alOff', disablePush_);
   busy('alTest', async ()=>{ const x=await apiPost('testPush',{name:state.user}); toast(x&&x.ok ? '시험 알림을 보냈어요. 잠시 후 도착해요' : ((x&&x.error)||'보내지 못했어요')); });
@@ -4337,7 +4353,7 @@ function downloadIcs_(r,s){
   L.push(`SUMMARY:${esc(calTitle_(r,s))}`, `DESCRIPTION:${esc(calDesc_(r))}`);
   const u=raceSiteUrl_(r); if(u) L.push(`URL:${u}`);
   const alarm=(trig,txt)=>L.push('BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${esc(txt)}`,trig,'END:VALARM');
-  if(s.time) alarm(`TRIGGER:-PT${ALERT_PREFS_.before}M`, `${r.raceName} 신청 ${s.time} 시작`);
+  if(s.time) alertOffsets_().forEach(off=>alarm(off>=0 ? `TRIGGER:-PT${off}M` : `TRIGGER:PT${-off}M`, `${r.raceName} 신청 ${s.time} 시작`));
   else alarm(`TRIGGER;VALUE=DATE-TIME:${utcStamp_(start+8*3600000)}`, `${r.raceName} 신청 오늘 시작`);
   if(ALERT_PREFS_.eve) alarm(`TRIGGER;VALUE=DATE-TIME:${utcStamp_(new Date(`${s.start}T00:00:00`).getTime()-4*3600000)}`, `${r.raceName} 신청 내일 시작`);
   L.push('END:VEVENT','END:VCALENDAR');
