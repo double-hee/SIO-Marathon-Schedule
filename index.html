@@ -987,7 +987,17 @@
   .apply-chip .w{font-weight:700; font-size:12px; color:#A2331F;}
   .apply-chip.soon .w{color:#fff; background:#C6402C; border-radius:999px; padding:1px 7px;}
   .apply-chip.tmr .w{color:#7A5A00;}
-  #alertOverlay{z-index:71;}   /* 대회 상세·기록 창의 🔔에서도 열리므로 그 위에 */
+  #alertOverlay{z-index:71;}
+  #applyLimitOverlay{z-index:72;}
+  #applyLimitOverlay h2{margin-bottom:10px;}
+  .al-limit-msg{font-size:15px; line-height:1.6; color:#4a453e; margin:0 0 18px;}
+  .al-limit-go{display:flex; align-items:center; justify-content:center; height:48px; border-radius:12px; text-decoration:none; font-weight:800;}
+  .ai-refresh{display:inline-flex; align-items:center; gap:5px; height:32px; padding:0 12px; border:1px solid #d9d3c8; border-radius:999px; background:#fff; color:var(--navy,#1d2a44); font-size:13px; font-weight:700; cursor:pointer;}
+  .ai-refresh[hidden]{display:none;}
+  .ai-refresh svg{width:16px; height:16px;}
+  .ai-refresh.busy svg{animation:aiSpin 1s linear infinite;}
+  .ai-refresh:disabled{opacity:.7;}
+  @keyframes aiSpin{to{transform:rotate(360deg);}}   /* 대회 상세·기록 창의 🔔에서도 열리므로 그 위에 */
   #alertOverlay h2{margin-bottom:14px;}
   #alertOverlay .al-race{display:flex; align-items:center; gap:12px; padding:4px 0 6px;}
   #alertOverlay .al-race .nm{flex:1; min-width:0; font-weight:800; font-size:16px; line-height:1.3;}
@@ -1535,6 +1545,14 @@
 </div>
 
 <!-- 신청 알림 설정 -->
+<div class="overlay" id="applyLimitOverlay">
+  <div class="modal modal-wrap">
+    <button class="modal-close" data-close="applyLimitOverlay">✕</button>
+    <h2>오늘 조회는 여기까지예요</h2>
+    <p class="al-limit-msg">AI 조회는 한 사람당 하루 2번까지예요.<br>신청 일정은 공식 사이트에서 직접 확인해 주세요.</p>
+    <a class="btn-primary al-limit-go" id="applyLimitLink" target="_blank" rel="noopener" href="#">공식 사이트에서 찾아보기 ↗</a>
+  </div>
+</div>
 <div class="overlay" id="alertOverlay">
   <div class="modal modal-wrap">
     <button class="modal-close" data-close="alertOverlay">✕</button>
@@ -1595,6 +1613,7 @@
     <div class="field">
       <div class="apply-status-header">
         <label>신청 정보</label>
+        <button type="button" class="ai-refresh" id="applyAiBtn" hidden title="AI로 신청 정보 새로 찾기"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10a6 6 0 1 1-1.76-4.24M16 3.5v3.2h-3.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>AI로 새로 찾기</span></button>
         <button class="small-action-inline btn-info-text" id="editApplyStatusBtn" type="button" style="display:none;" hidden>✏️ 편집</button>
       </div>
       <div id="applyStatusEditor"></div>
@@ -5939,6 +5958,7 @@ async function openRaceModal(raceId){
   document.getElementById('applyStatusActions').style.display = 'none';
   document.getElementById('editApplyStatusBtn').style.display = 'none';   // 신청 정보 편집은 '대회 편집'에서
   renderApplyStatusViewOnly_(race, 'applyStatusEditor');
+  renderApplyAiBtn_(race);
 
   document.getElementById('editParticipantsBtn').style.display = isAdmin_() ? 'inline-block' : 'none';
   document.getElementById('participantEditPanel').style.display = 'none';
@@ -5966,7 +5986,7 @@ function renderApplyStatusViewOnly_(race, editorElId){
   // 기간이 같은 종목은 한 줄로 묶음
   const groups=[];
   events.forEach(ev=>{
-    const s=sched[ev]||{}; if(!s.start && !s.end && !s.status) return;
+    const s=sched[ev]||{}; if(!s.start && !s.end && !s.status && !s.note) return;
     const key=[s.start,s.startTime,s.end,s.endTime,s.status,s.note].join('|');
     const g=groups.find(x=>x.key===key); if(g) g.events.push(ev); else groups.push({key, s, events:[ev]});
   });
@@ -6060,6 +6080,38 @@ async function handleCheckStatusClick_(editorElId, btnId){
   renderApplyStatusEditForm_(race, editorElId, { applyType: d.applyType || '', applyUrl: d.applyUrl || undefined, events: d.events || {} });
   toast('AI 조회 결과로 채웠어요 - 확인 후 저장해주세요');
 }
+// 신청 날짜가 비어 있는 다가올 대회: 회원 누구나 AI로 신청 정보를 새로 찾음 (1인 하루 2회, 서버에서 셈)
+function applyNeedsDates_(race){
+  if(!race || !raceUpcoming_(race)) return false;
+  const sc=(race.eventSchedules && typeof race.eventSchedules==='object') ? race.eventSchedules : {};
+  const evs=getEventOptionsForRace_(race);
+  return !evs.length || evs.some(ev=>!(sc[ev]||{}).start);
+}
+function renderApplyAiBtn_(race){
+  const b=document.getElementById('applyAiBtn'); if(!b) return;
+  b.hidden = !(state.user && applyNeedsDates_(race));
+}
+function showApplyLimit_(site){
+  const a=document.getElementById('applyLimitLink');
+  const u=site || '';
+  if(u){ a.href=u; a.hidden=false; } else { a.href='https://www.google.com/search?q='+encodeURIComponent(((state.activeRace||{}).raceName||'')+' 접수'); a.hidden=false; }
+  open_('applyLimitOverlay');
+}
+document.getElementById('applyAiBtn').addEventListener('click', async ()=>{
+  const race=state.activeRace, b=document.getElementById('applyAiBtn'); if(!race || b.disabled) return;
+  b.disabled=true; b.classList.add('busy'); const lb=b.querySelector('span'); lb.textContent='찾는 중…';
+  let res; try{ res=await apiPost('refreshApplyInfo', { user: state.user, raceId: race.id }); }catch(e){ res={ok:false,error:'연결 실패'}; }
+  b.disabled=false; b.classList.remove('busy'); lb.textContent='AI로 새로 찾기';
+  if(!res || !res.ok){
+    if(res && res.limit){ showApplyLimit_(res.site || raceSiteUrl_(race)); return; }
+    toast((res&&res.error)||'조회 실패'); return;
+  }
+  race.applyType=res.applyType||''; race.applyUrl=res.applyUrl||''; race.eventSchedules=res.eventSchedules||{};
+  if(state.activeRace===race){ renderApplyStatusViewOnly_(race,'applyStatusEditor'); renderApplyAiBtn_(race); renderRaceBell_(race); }
+  renderMine(); renderRaces();
+  const left = typeof res.left==='number' ? ` (오늘 ${res.left}번 남음)` : '';
+  toast((res.changed ? '신청 정보를 새로 채웠어요' : '새로 찾은 신청 정보가 없어요') + left);
+});
 document.getElementById('checkStatusBtn').addEventListener('click', ()=>handleCheckStatusClick_('applyStatusEditor','checkStatusBtn'));
 
 async function handleSaveApplyStatusClick_(editorElId, btnId, actionsElId){
