@@ -184,7 +184,7 @@
   .apply-info .ai-per{padding:2px 0;}
   .apply-info .ai-per + .ai-per{margin-top:6px;}
   .apply-info .ai-per .l1{display:flex; align-items:center; gap:7px; flex-wrap:wrap;}
-  .apply-info .ai-per .l2{color:var(--ink); font-size:13.5px; margin-top:2px;}
+  .apply-info .ai-per .l2{color:var(--ink); font-size:13.5px; margin-top:2px; white-space:pre-line;}
   .apply-info .ai-per + .ai-per{padding-top:8px; border-top:1px dashed var(--mist);}
   .apply-info .ai-dd{color:#A2331F; font-size:12.5px; font-weight:700;}
   .apply-info .ai-note{color:#8a8680; font-size:12.5px; margin-top:2px;}
@@ -1755,7 +1755,7 @@
       <input id="rfApplyUrl" placeholder="https://... (접수하는 페이지)">
     </div>
     <div class="field">
-      <label>종목별 신청 기간 <small style="font-weight:500;color:#8a8378">한국 시간 기준 · 해외 대회도 한국 시간으로 적어요</small></label>
+      <label>종목별 신청 기간 <small style="font-weight:500;color:#8a8378">현지 시간 기준 (공식 사이트에 적힌 그대로) · 해외 대회는 한국 시간도 같이 보여 줘요</small></label>
       <div id="rfApplyStatusEditor"></div>
     </div>
     <div class="field">
@@ -2024,7 +2024,8 @@ function startDotsCycle_(btn, baseText, intervalMs){
 }
 function fmtDate(d){
   if(!d) return '날짜 미정';
-  const dt = new Date(d);
+  const ymd = String(d).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const dt = ymd ? new Date(+ymd[1], +ymd[2]-1, +ymd[3]) : new Date(d);
   if(isNaN(dt)) return String(d);
   const days = ['일','월','화','수','목','금','토'];
   return `${dt.getFullYear()}.${String(dt.getMonth()+1).padStart(2,'0')}.${String(dt.getDate()).padStart(2,'0')} (${days[dt.getDay()]})`;
@@ -2057,7 +2058,12 @@ const KST_MARK_='한국 시간';
 function applyRowHtml_(s, race, label){
   const applyType=(race&&race.applyType)||'', status=computeApplyStatus_(s), p=applyRowParts_(s,status), tag=applyTagStatus_(s,applyType);
   if(!p && !tag) return '';
-  const left=[applyType, p&&p.text].filter(Boolean).join(' · ') + (p && foreignRace_(race) ? ` (${KST_MARK_})` : '');
+  let ptxt=p&&p.text;
+  const tz=p && raceLocalTz_(race);
+  if(tz && (s.startTime||s.endTime)){ const A=kstToLocal_(s.start,s.startTime,tz), B=kstToLocal_(s.end,s.endTime,tz);
+    const L={...s, start:A?A.d:s.start, startTime:A?A.t:s.startTime, end:B?B.d:s.end, endTime:B?B.t:s.endTime};
+    ptxt = `${applyRowParts_(L,status).text} (한국 ${p.text})`; }
+  const left=[applyType, ptxt].filter(Boolean).join(' · ');
   return `<div class="ap-line">${label?`<span class="apply-period-item">${escapeHtml(label)}</span>`:''}<span class="ap-text">${escapeHtml(left)}</span><span class="ap-right">${statusTagHtml_(tag)}${p&&p.dday?`<span class="ap-dd">${escapeHtml(p.dday)}</span>`:''}</span></div>`;
 }
 function formatOneSchedule_(s, status, applyType){
@@ -2253,7 +2259,7 @@ function loadCachedData(){
     const raw = localStorage.getItem(DATA_CACHE_KEY);
     if(!raw) return false;
     const cached = JSON.parse(raw);
-    state.races = cached.races || [];
+    state.races = (cached.races || []).map(r=>prepRace_(r));
     state.entries = cached.entries || [];
     state.records = cached.records || [];
     state.members = cached.members || [];
@@ -2274,7 +2280,7 @@ async function loadAll(background){
   try{
     const data = await apiGet();
     if(!data.ok){ if(!background) toast('데이터 로드 실패'); return; }
-    state.races = data.races || [];
+    state.races = (data.races || []).map(r=>prepRace_(r));
     state.entries = data.entries || [];
     state.records = data.records || [];
     state.members = data.members || [];
@@ -3317,6 +3323,8 @@ let raceFormEditingId = null;
 let rfEventSchedules = {}; // { '10K': {start,end,type}, ... } - AI가 채우거나 기존 대회에서 불러옴
 
 function fmtShortDate_(d){
+  const m = String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);   // 날짜만 있으면 폰 시간대와 상관없이 그 날짜로
+  if(m) return `${+m[2]}/${+m[3]}`;
   const dt = new Date(d);
   if(isNaN(dt)) return '';
   return `${dt.getMonth()+1}/${dt.getDate()}`;
@@ -3507,7 +3515,7 @@ function openRaceFormForEdit(race){
   document.getElementById('rfLink').value = race.link || '';
   document.getElementById('rfApplyUrl').value = race.applyUrl || '';
   document.getElementById('rfMemo').value = race.memo || '';
-  rfEventSchedules = (race.eventSchedules && typeof race.eventSchedules==='object') ? {...race.eventSchedules} : {};
+  { const raw = race.schedLocal || race.eventSchedules; rfEventSchedules = (raw && typeof raw==='object') ? JSON.parse(JSON.stringify(raw)) : {}; }   // 편집은 현지 시각 그대로
   renderRfApplyStatusEditor_();
   open_('raceFormOverlay');
   requestAnimationFrame(()=>autoResizeTextarea(document.getElementById('rfMemo')));
@@ -3641,7 +3649,7 @@ document.getElementById('rfAutoFillBtn').addEventListener('click', async ()=>{
   if(d.applyUrl) document.getElementById('rfApplyUrl').value = d.applyUrl;
   const evs = collectEventSlotValues_();
   const rfTzNow_ = ()=>document.getElementById('rfTz').value || guessTz_({place:document.getElementById('rfPlace').value, raceName:document.getElementById('rfName').value});
-  const got = mapSchedulesToEvents_(d.eventSchedules, evs, rfTzNow_());
+  const got = mapSchedulesToEvents_(d.eventSchedules, evs);
   if(Object.keys(got).length) rfEventSchedules = {...rfEventSchedules, ...got}; // 찾은 종목만 바꿈 (못 찾은 종목은 기존 입력 유지)
   renderRfApplyStatusEditor_();
 
@@ -3658,7 +3666,7 @@ document.getElementById('rfAutoFillBtn').addEventListener('click', async ()=>{
       if(!document.getElementById('rfApplyType').value && a.applyType) document.getElementById('rfApplyType').value = a.applyType.includes('추첨')?'추첨':'선착순';
       const au=(String(a.applyUrl||'').match(/https?:\/\/[^\s<>"']+/)||[''])[0];
       if(!document.getElementById('rfApplyUrl').value.trim() && au) document.getElementById('rfApplyUrl').value = au;
-      const more = mapSchedulesToEvents_(a.events||{}, collectEventSlotValues_(), rfTzNow_());
+      const more = mapSchedulesToEvents_(a.events||{}, collectEventSlotValues_());
       Object.keys(more).forEach(ev=>{ const s=rfEventSchedules[ev]||{}; if(!(s.start||s.end)) rfEventSchedules[ev]=more[ev]; });
       renderRfApplyStatusEditor_();
     }
@@ -3677,6 +3685,30 @@ function localToKst_(ymd, hm, tz){
     return {d:`${k.getUTCFullYear()}-${p(k.getUTCMonth()+1)}-${p(k.getUTCDate())}`, t:`${p(k.getUTCHours())}:${p(k.getUTCMinutes())}`};
   }catch(e){ return null; }
 }
+function kstToLocal_(ymd, hm, tz){   // 한국 날짜·시각 → 현지 날짜·시각
+  const m=String(ymd||'').match(/^(\d{4})-(\d{2})-(\d{2})/), h=String(hm||'').match(/^(\d{1,2}):(\d{2})/);
+  if(!m || !h || !tz) return null;
+  try{ const ms=Date.UTC(+m[1],+m[2]-1,+m[3],+h[1],+h[2]) - 9*3600e3, k=new Date(ms + tzOffsetMin_(tz,ms)*6e4), p=n=>String(n).padStart(2,'0');
+    return {d:`${k.getUTCFullYear()}-${p(k.getUTCMonth()+1)}-${p(k.getUTCDate())}`, t:`${p(k.getUTCHours())}:${p(k.getUTCMinutes())}`}; }catch(e){ return null; }
+}
+// 신청 기간은 '현지 시각'으로 저장 (공식 사이트 그대로). 화면 계산·알림용 race.eventSchedules는 한국 시간으로 바꾼 값, 원본은 race.schedLocal
+function raceLocalTz_(r){ const tz=r && (r.tz || guessTz_(r)); return tz && !sameAsSeoul_(tz, toDateInputValue_(r.raceDate)) ? tz : ''; }
+function prepRace_(r, raw){
+  if(!r) return r;
+  if(raw!==undefined) r.schedLocal = raw || {};
+  else if(!r.schedLocal) r.schedLocal = (r.eventSchedules && typeof r.eventSchedules==='object') ? r.eventSchedules : {};
+  const tz=raceLocalTz_(r), out={};
+  Object.keys(r.schedLocal).forEach(ev=>{ const v=r.schedLocal[ev]; out[ev] = (tz && v && typeof v==='object') ? schedToKst_(v, tz) : v; });
+  r.eventSchedules = out; return r;
+}
+// 현지 시각을 먼저, 한국 시간을 괄호로: "12/3(목) 23:59 ~ (한국 12/4(금) 18:59)"
+function localRangeText_(race, s, fd){
+  const tz=raceLocalTz_(race);
+  const a=tz&&kstToLocal_(s.start,s.startTime,tz), b=tz&&kstToLocal_(s.end,s.endTime,tz);
+  const L={start:a?a.d:s.start, startTime:a?a.t:s.startTime, end:b?b.d:s.end, endTime:b?b.t:s.endTime};
+  const rng=x=>`${x.start?fd(x.start,x.startTime):''}${x.end?`${x.start?' ~ ':'~ '}${fd(x.end,x.endTime)}`:' 시작'}`;
+  return {local:rng(L), kst: tz && (s.startTime||s.endTime) ? rng(s) : ''};
+}
 function schedToKst_(v, tz){
   const o={...v}; const a=localToKst_(o.start,o.startTime,tz); if(a){ o.start=a.d; o.startTime=a.t; }
   const b=localToKst_(o.end,o.endTime,tz); if(b){ o.end=b.d; o.endTime=b.t; } return o;
@@ -3684,7 +3716,7 @@ function schedToKst_(v, tz){
 function mapSchedulesToEvents_(sched, events, tz){
   const out={}; if(!sched || typeof sched!=='object') return out;
   const norm=k=>{ const s=String(k||'').trim(); if(/^풀|full|42\.?195|마라톤$/i.test(s)) return 'FULL'; if(/하프|half|21\.?0975?/i.test(s)) return 'HALF'; return normalizeEventKey_(s); };
-  Object.keys(sched).forEach(k=>{ const v=sched[k]; if(!v||typeof v!=='object') return; const ev=events.find(e=>e===k) || events.find(e=>norm(e)===norm(k)); if(ev) out[ev]=schedToKst_({...v, status:''}, tz); });
+  Object.keys(sched).forEach(k=>{ const v=sched[k]; if(!v||typeof v!=='object') return; const ev=events.find(e=>e===k) || events.find(e=>norm(e)===norm(k)); if(ev) out[ev]={...v, status:''}; });
   return out;
 }
 
@@ -4408,7 +4440,7 @@ function renderAlertPanel_(){
     calS=open.find(s=>startMs_(s)>now) || null;
     const sub = !st.length ? '신청 기간 미정 · 정해지면 알려 드려요'
       : !open.length ? '신청 마감'
-      : open.map(s=>`${evs(s)} 신청 ${fmtStartKo_(s)}${s.time&&foreignRace_(r)?` (${KST_MARK_})`:''}${startMs_(s)<=now?' · 신청중':''}`).join('<br>');
+      : open.map(s=>`${evs(s)} 신청 ${(()=>{ const tz=raceLocalTz_(r), L=tz&&s.time&&kstToLocal_(s.start,s.time,tz); return L ? `${fmtStartKo_({start:L.d,time:L.t})} (한국 ${fmtStartKo_(s)})` : fmtStartKo_(s); })()}${startMs_(s)<=now?' · 신청중':''}`).join('<br>');
     const site=raceSiteUrl_(r);
     h+=`<div class="al-race${on?'':' off'}"><div class="nm">${escapeHtml(r.raceName)}<small>${sub}</small></div>
       <button type="button" class="al-badge${on?' on':''}" id="alRaceToggle" aria-pressed="${on}">${on?'🔔 알림 신청됨':'🔕 알림 해제됨'}</button></div>`;
@@ -4570,7 +4602,7 @@ document.getElementById('raceFormSubmit').addEventListener('click', async ()=>{
     const res = await apiPost('addRaceFull', { user: state.user, raceName, raceDate, time, place, applyType, applyUrl, tz, events, eventSchedules: rfEventSchedules, link, memo });
     btn.disabled = false; btn.textContent = '저장';
     if(!res.ok){ toast(res.error||'추가 실패'); return; }
-    state.races.push(res.race);
+    state.races.push(prepRace_(res.race, res.race.eventSchedules));
     close_('raceFormOverlay');
     toast('대회가 추가되었습니다');
     renderMine(); renderRaces();
@@ -4579,6 +4611,7 @@ document.getElementById('raceFormSubmit').addEventListener('click', async ()=>{
     btn.disabled = false; btn.textContent = '저장';
     if(!res.ok){ toast(res.error||'수정 실패'); return; }
     const idx = state.races.findIndex(r=>r.id===raceFormEditingId);
+    prepRace_(res.race, res.race.eventSchedules);
     if(idx>-1) state.races[idx] = res.race;
     state.entries.forEach(e=>{ if(e.raceId===raceFormEditingId){ e.raceName = raceName; e.raceDate = raceDate; } });
     if(state.activeRace && state.activeRace.id===raceFormEditingId) state.activeRace = res.race;
@@ -6067,7 +6100,8 @@ function renderApplyStatusViewOnly_(race, editorElId){
   });
   const period = groups.map(g=>{
     const s=g.s, st=computeApplyStatus_(s), tag=applyTagStatus_(s, race.applyType);
-    const range = (s.start||s.end) ? `${fd(s.start,s.startTime)}${s.end?` ~ ${fd(s.end,s.endTime)}`:' 시작'}${foreignRace_(race)?` (${KST_MARK_})`:''}` : '';
+    const lr = (s.start||s.end) ? localRangeText_(race, s, fd) : null;
+    const range = lr ? lr.local + (lr.kst ? `\n(한국 ${lr.kst})` : '') : '';
     const dd = st==='신청예정' && s.start ? ddayLabel_(s.start) : (st==='신청중' && s.end ? `마감 ${ddayLabel_(s.end)}` : '');
     return `<div class="ai-per"><div class="l1"><b>${escapeHtml(g.events.map(eventLabel_).join('·'))}</b>${statusTagHtml_(tag)}${dd?`<span class="ai-dd">${escapeHtml(dd)}</span>`:''}</div>${range?`<div class="l2">${escapeHtml(range)}</div>`:''}${s.note?`<div class="ai-note">${escapeHtml(s.note)}</div>`:''}</div>`;
   }).join('');
@@ -6185,7 +6219,7 @@ document.getElementById('applyAiBtn').addEventListener('click', async ()=>{
     if(res && res.limit){ setApplyAiLeft_(0); showApplyLimit_(res.site || raceSiteUrl_(race)); return; }
     toast((res&&res.error)||'조회 실패'); return;
   }
-  race.applyType=res.applyType||''; race.applyUrl=res.applyUrl||''; race.eventSchedules=res.eventSchedules||{}; if(res.tz && !race.tz) race.tz=res.tz;
+  race.applyType=res.applyType||''; race.applyUrl=res.applyUrl||''; if(res.tz && !race.tz) race.tz=res.tz; prepRace_(race, res.eventSchedules||{});
   if(state.activeRace===race){ renderApplyStatusViewOnly_(race,'applyStatusEditor'); renderApplyAiBtn_(race); renderRaceBell_(race); }
   renderMine(); renderRaces();
   if(typeof res.left==='number') setApplyAiLeft_(res.left);
@@ -6220,7 +6254,7 @@ async function handleSaveApplyStatusClick_(editorElId, btnId, actionsElId){
   if(!res.ok){ toast(res.error||'저장 실패'); return; }
 
   race.applyType = res.applyType; // state.activeRace는 state.races 안의 객체와 동일 참조라 카드에도 바로 반영됨
-  race.eventSchedules = res.eventSchedules;
+  prepRace_(race, res.eventSchedules);
   if(res.applyUrl !== undefined) race.applyUrl = res.applyUrl;
   renderMine(); renderRaces();
   document.getElementById(actionsElId).style.display = 'none';
