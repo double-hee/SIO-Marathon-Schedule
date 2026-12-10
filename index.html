@@ -7887,6 +7887,18 @@ window.positionFab=positionFab;
   document.addEventListener('click',()=>requestAnimationFrame(positionFab),true);
 })();
 window.addEventListener('resize',positionFab);
+// 아래에서 올라오는 창(계산기 등)이 폰 키보드에 가리지 않게: 키보드 높이만큼 창을 올리고, 누른 칸이 보이게 창 안에서 스크롤
+(function(){ const vv=window.visualViewport; if(!vv) return;
+  const fit=()=>{ const bg=$('sheetBg'), sh=$('sheet'); if(!bg||!sh) return;
+    const kb=Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    if(bg.hidden || kb<80){ bg.style.bottom=''; sh.style.maxHeight=''; return; }
+    bg.style.bottom=kb+'px'; sh.style.maxHeight=Math.round(vv.height*0.9)+'px';
+    const a=document.activeElement; if(a && sh.contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)){
+      const r=a.getBoundingClientRect(), s=sh.getBoundingClientRect();
+      if(r.bottom>s.bottom-12) sh.scrollTop+=r.bottom-s.bottom+24; else if(r.top<s.top+12) sh.scrollTop-=s.top-r.top+24; } };
+  vv.addEventListener('resize',fit); vv.addEventListener('scroll',fit);
+  document.addEventListener('focusin',()=>setTimeout(fit,60));
+})();
 
 })();
 </script>
