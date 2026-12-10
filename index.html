@@ -788,7 +788,9 @@
   #minePlanView{position:relative;}
   .tp .btn.pulse{animation:tpPulse 1.2s ease-in-out 2;}
   @keyframes tpPulse{0%,100%{box-shadow:0 0 0 0 rgba(198,64,44,0);} 50%{box-shadow:0 0 0 6px rgba(198,64,44,.35);}}
-  .tp .pc-in.fresh{background-image:linear-gradient(#B9D6FF,#B9D6FF); background-repeat:no-repeat; background-size:var(--selw) 1.45em; background-position:var(--selpos); caret-color:transparent;}   /* 선택된 것처럼 보이게: 치면 통째로 바뀜 */
+  .tp .pc-in.fresh{color:transparent; caret-color:transparent;}   /* 음영 상태: 숫자는 위에 겹친 글자로 보여 줌 */
+  .tp .pc-ov{position:absolute; display:flex; align-items:center; box-sizing:border-box; border:0 solid transparent; pointer-events:none; color:var(--ink); white-space:pre; overflow:hidden; z-index:1;}
+  .tp .pc-ov span{background:#B9D6FF; border-radius:2px; color:#10264d;}
   .tp .calc-fab.fixed{position:fixed; top:calc(10px + env(safe-area-inset-top,0px));}
   .tp .calc-fab{position:absolute; top:0; right:12px; z-index:40; display:flex; align-items:center; gap:6px; padding:9px 13px; border-radius:22px; border:0; background:var(--navy); color:#fff; font:700 13px var(--f-body); box-shadow:0 4px 14px rgba(27,42,65,.35); cursor:pointer;}
   .tp .calc-fab svg{width:16px; height:16px;}
@@ -7659,28 +7661,37 @@ function pcRace(b){
   b.onclick=null;
   b.oninput=e=>{ const t=e.target; if(!t.dataset.id) return; pcS.race=pcS.race||{}; pcS.race[t.dataset.id]=pcS.race[t.dataset.id]||{}; pcS.race[t.dataset.id][t.dataset.f]=t.value; pcSave(); upd(); }; upd();
 }
-// 계산기의 모든 입력 칸: 칸을 누른 뒤 숫자를 치면 기존 숫자를 통째로 바꿈. 아무것도 안 치고 나가면 원래 값 그대로.
-// 폰의 '텍스트 선택'은 쓰지 않음 (칸을 옮겨 누를 때 잘라내기·복사 메뉴와 선택 손잡이가 뜨는 문제)
-// 대신 숫자 뒤에 선택된 것처럼 파란 띠를 그려서, 치면 지워진다는 걸 알 수 있게 함
+// 계산기의 모든 입력 칸
+//  ① 한 번 누르면 숫자 전체에 음영(선택된 모양) → 그대로 숫자를 치면 전체가 새 숫자로 바뀜, 안 치고 나가면 원래 값 그대로
+//  ② 한 번 더 누르면 음영이 풀리고 누른 자리에 커서 → 그 자리에서 고치기
+// 폰의 진짜 '텍스트 선택'은 쓰지 않음(칸을 옮길 때 잘라내기·복사 메뉴가 뜸). 음영은 칸 위에 같은 글꼴로 겹쳐 그려 숫자와 딱 맞춤
 const isSelIn=x=>x && x.tagName==='INPUT' && x.classList && x.classList.contains('pc-in');
 function selOnTap(b){ if(b._selOnTap) return; b._selOnTap=true;
-  const ctx=document.createElement('canvas').getContext('2d');
-  const markSel=x=>{ if(!x.value){ x.classList.remove('fresh'); return; } const cs=getComputedStyle(x); ctx.font=cs.font;
-    const w=Math.ceil(ctx.measureText(x.value).width)+4, pl=parseFloat(cs.paddingLeft)||0, pr=parseFloat(cs.paddingRight)||0, al=cs.textAlign;
-    const pos = al==='center'||al==='-webkit-center' ? `calc(${pl}px + (100% - ${pl+pr}px - ${w}px) / 2) 50%` : al==='right'||al==='end' ? `calc(100% - ${pr-2}px - ${w}px) 50%` : `${pl-2}px 50%`;
-    x.style.setProperty('--selw', w+'px'); x.style.setProperty('--selpos', pos); x.classList.add('fresh'); };
-  const arm=x=>{ x._fresh=true; x._old=x.value; markSel(x); try{ const n=x.value.length; x.setSelectionRange(n,n); }catch(e){} };
-  const disarm=x=>{ x._fresh=false; x.classList.remove('fresh'); };
+  const showOv=x=>{ hideOv(x); if(!x.value) return;
+    const par=x.offsetParent || x.parentElement; if(!par) return;
+    const cs=getComputedStyle(x), ov=document.createElement('div'), m=document.createElement('span');
+    ov.className='pc-ov'; m.textContent=x.value; ov.appendChild(m);
+    Object.assign(ov.style,{ left:x.offsetLeft+'px', top:x.offsetTop+'px', width:x.offsetWidth+'px', height:x.offsetHeight+'px',
+      font:cs.font, letterSpacing:cs.letterSpacing, paddingLeft:cs.paddingLeft, paddingRight:cs.paddingRight,
+      borderLeftWidth:cs.borderLeftWidth, borderRightWidth:cs.borderRightWidth,
+      justifyContent: cs.textAlign==='center'||cs.textAlign==='-webkit-center' ? 'center' : (cs.textAlign==='right'||cs.textAlign==='end' ? 'flex-end' : 'flex-start') });
+    par.appendChild(ov); x._ov=ov; x.classList.add('fresh'); };
+  const hideOv=x=>{ if(x._ov){ x._ov.remove(); x._ov=null; } x.classList.remove('fresh'); };
+  const arm=x=>{ x._fresh=true; x._old=x.value; showOv(x); };
+  const disarm=x=>{ x._fresh=false; hideOv(x); };
   const emit=x=>x.dispatchEvent(new Event('input',{bubbles:true}));
   b.addEventListener('focusin',e=>{ if(isSelIn(e.target)) arm(e.target); });
   b.addEventListener('focusout',e=>{ if(isSelIn(e.target)) disarm(e.target); });
+  // 이미 음영 상태인 칸을 다시 누르면 음영을 풀고, 누른 자리에 커서가 놓이게 둠
+  b.addEventListener('pointerdown',e=>{ const x=e.target; if(isSelIn(x) && document.activeElement===x && x._fresh) disarm(x); });
   b.addEventListener('beforeinput',e=>{ const x=e.target; if(!isSelIn(x)||!x._fresh) return;
     if(e.inputType==='insertText' && e.data!=null){ e.preventDefault(); disarm(x); x.value=e.data; try{ x.setSelectionRange(x.value.length,x.value.length); }catch(_){} emit(x); }
     else if(e.inputType && e.inputType.startsWith('delete')){ e.preventDefault(); disarm(x); x.value=''; emit(x); } },true);
   // beforeinput을 못 쓰는 키보드 대비: 입력 뒤에 기존 숫자를 떼어 냄
   b.addEventListener('input',e=>{ const x=e.target; if(!isSelIn(x)) return;
     if(x._fresh){ const o=x._old||''; disarm(x); if(x.value.length>o.length && x.value.startsWith(o)) x.value=x.value.slice(o.length); else if(x.value.length<o.length) x.value=''; }
-    if(x.inputMode==='numeric'){ const v=x.value.replace(/[^0-9]/g,''); if(v!==x.value) x.value=v; } },true); }
+    if(x.inputMode==='numeric'){ const v=x.value.replace(/[^0-9]/g,''); if(v!==x.value) x.value=v; } },true);
+  b.addEventListener('scroll',()=>{ const x=document.activeElement; if(isSelIn(x)&&x._fresh) showOv(x); },true); }
 function pcTri(b){
   // 구할 값은 항상 맨 아래. 거리는 칸을 눌러 바로 입력하거나, 오른쪽 드롭다운에서 자주 쓰는 거리(km)를 고름. 입력값은 이 기기에 기억
   const PRE=['5','10','21.0975','42.195'];
