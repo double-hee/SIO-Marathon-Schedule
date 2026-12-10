@@ -790,7 +790,7 @@
   @keyframes tpPulse{0%,100%{box-shadow:0 0 0 0 rgba(198,64,44,0);} 50%{box-shadow:0 0 0 6px rgba(198,64,44,.35);}}
   .tp .pc-in.fresh{color:transparent; caret-color:transparent;}   /* 음영 상태: 숫자는 위에 겹친 글자로 보여 줌 */
   .tp .pc-ov{position:absolute; display:flex; align-items:center; box-sizing:border-box; border:0 solid transparent; pointer-events:none; color:var(--ink); white-space:pre; overflow:hidden; z-index:1;}
-  .tp .pc-ov span{background:#B9D6FF; border-radius:2px; color:#10264d;}
+  .tp .pc-ov mark{all:unset; background:#B9D6FF; border-radius:2px; color:#10264d; font:inherit; letter-spacing:inherit;}   /* 단위(span) 꾸밈이 섞이지 않게 mark 사용 */
   .tp .calc-fab.fixed{position:fixed; top:calc(10px + env(safe-area-inset-top,0px));}
   .tp .calc-fab{position:absolute; top:0; right:12px; z-index:40; display:flex; align-items:center; gap:6px; padding:9px 13px; border-radius:22px; border:0; background:var(--navy); color:#fff; font:700 13px var(--f-body); box-shadow:0 4px 14px rgba(27,42,65,.35); cursor:pointer;}
   .tp .calc-fab svg{width:16px; height:16px;}
@@ -7669,7 +7669,7 @@ const isSelIn=x=>x && x.tagName==='INPUT' && x.classList && x.classList.contains
 function selOnTap(b){ if(b._selOnTap) return; b._selOnTap=true;
   const showOv=x=>{ hideOv(x); if(!x.value) return;
     const par=x.offsetParent || x.parentElement; if(!par) return;
-    const cs=getComputedStyle(x), ov=document.createElement('div'), m=document.createElement('span');
+    const cs=getComputedStyle(x), ov=document.createElement('div'), m=document.createElement('mark');
     ov.className='pc-ov'; m.textContent=x.value; ov.appendChild(m);
     Object.assign(ov.style,{ left:x.offsetLeft+'px', top:x.offsetTop+'px', width:x.offsetWidth+'px', height:x.offsetHeight+'px',
       font:cs.font, letterSpacing:cs.letterSpacing, paddingLeft:cs.paddingLeft, paddingRight:cs.paddingRight,
@@ -7682,6 +7682,10 @@ function selOnTap(b){ if(b._selOnTap) return; b._selOnTap=true;
   const emit=x=>x.dispatchEvent(new Event('input',{bubbles:true}));
   b.addEventListener('focusin',e=>{ if(isSelIn(e.target)) arm(e.target); });
   b.addEventListener('focusout',e=>{ if(isSelIn(e.target)) disarm(e.target); });
+  // 처음 누를 때는 폰이 커서·손잡이(물방울)를 놓지 않게 손가락 뗄 때 직접 포커스만 줌
+  b.addEventListener('touchend',e=>{ const x=e.target; if(!isSelIn(x) || document.activeElement===x || e.changedTouches.length!==1) return;
+    const tch=e.changedTouches[0], r=x.getBoundingClientRect(); if(tch.clientX<r.left||tch.clientX>r.right||tch.clientY<r.top||tch.clientY>r.bottom) return;   // 스크롤하다 뗀 건 무시
+    e.preventDefault(); x.focus({preventScroll:true}); },{passive:false});
   // 이미 음영 상태인 칸을 다시 누르면 음영을 풀고, 누른 자리에 커서가 놓이게 둠
   b.addEventListener('pointerdown',e=>{ const x=e.target; if(isSelIn(x) && document.activeElement===x && x._fresh) disarm(x); });
   b.addEventListener('beforeinput',e=>{ const x=e.target; if(!isSelIn(x)||!x._fresh) return;
