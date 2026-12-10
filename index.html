@@ -4135,11 +4135,16 @@ async function syncInterests_(){
   refreshInterestViews_();
 }
 function raceUpcoming_(r){ const d=daysUntil_(r.raceDate); return d===null || d>=0; }
-// 🔔는 신청 시작 시각 전까지만 보임 (신청 기간이 아직 없으면 정해질 때까지 보임)
+// 🔔는 신청 시작 시각 전까지만 보임 (신청 기간이 없으면 대회 30일 전까지)
 function raceBellVisible_(r){
   if(!r || !raceUpcoming_(r)) return false;
   const st=applyStarts_(r);
-  return !st.length || st.some(s=>startMs_(s)>Date.now());
+  if(st.length) return st.some(s=>startMs_(s)>Date.now());
+  // 신청 기간을 모를 때: 마감으로 적혀 있거나 대회가 30일 안으로 다가왔으면 신청이 끝난 것으로 봄
+  const sc=(r.eventSchedules && typeof r.eventSchedules==='object') ? r.eventSchedules : {};
+  if(Object.values(sc).some(x=>x && (computeApplyStatus_(x)==='마감' || /마감|종료|closed/i.test(String(x.status||''))))) return false;
+  const d=daysUntil_(r.raceDate);
+  return d===null || d>30;
 }
 function bellBtnHtml_(r){
   if(!raceBellVisible_(r)) return '';
