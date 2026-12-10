@@ -3640,7 +3640,8 @@ document.getElementById('rfAutoFillBtn').addEventListener('click', async ()=>{
   document.getElementById('rfLink').value = isUrl ? input : (d.link || '');
   if(d.applyUrl) document.getElementById('rfApplyUrl').value = d.applyUrl;
   const evs = collectEventSlotValues_();
-  const got = mapSchedulesToEvents_(d.eventSchedules, evs);
+  const rfTzNow_ = ()=>document.getElementById('rfTz').value || guessTz_({place:document.getElementById('rfPlace').value, raceName:document.getElementById('rfName').value});
+  const got = mapSchedulesToEvents_(d.eventSchedules, evs, rfTzNow_());
   if(Object.keys(got).length) rfEventSchedules = {...rfEventSchedules, ...got}; // 찾은 종목만 바꿈 (못 찾은 종목은 기존 입력 유지)
   renderRfApplyStatusEditor_();
 
@@ -3657,7 +3658,7 @@ document.getElementById('rfAutoFillBtn').addEventListener('click', async ()=>{
       if(!document.getElementById('rfApplyType').value && a.applyType) document.getElementById('rfApplyType').value = a.applyType.includes('추첨')?'추첨':'선착순';
       const au=(String(a.applyUrl||'').match(/https?:\/\/[^\s<>"']+/)||[''])[0];
       if(!document.getElementById('rfApplyUrl').value.trim() && au) document.getElementById('rfApplyUrl').value = au;
-      const more = mapSchedulesToEvents_(a.events||{}, collectEventSlotValues_());
+      const more = mapSchedulesToEvents_(a.events||{}, collectEventSlotValues_(), rfTzNow_());
       Object.keys(more).forEach(ev=>{ const s=rfEventSchedules[ev]||{}; if(!(s.start||s.end)) rfEventSchedules[ev]=more[ev]; });
       renderRfApplyStatusEditor_();
     }
@@ -3666,10 +3667,24 @@ document.getElementById('rfAutoFillBtn').addEventListener('click', async ()=>{
   toast('AI가 정보를 채웠어요 - 확인 후 저장해주세요'+note);
 });
 // AI가 준 종목별 신청 기간의 이름(풀·Full·42.195km 등)을 이 대회 종목 칸 이름에 맞춤
-function mapSchedulesToEvents_(sched, events){
+// 현지 날짜·시각 → 한국 날짜·시각 (AI는 공식 사이트의 현지 시각 그대로 주고, 저장은 한국 시간으로)
+function localToKst_(ymd, hm, tz){
+  const m=String(ymd||'').match(/^(\d{4})-(\d{2})-(\d{2})/), h=String(hm||'').match(/^(\d{1,2}):(\d{2})/);
+  if(!m || !h || !tz || tz==='Asia/Seoul') return null;
+  try{
+    const wall=Date.UTC(+m[1],+m[2]-1,+m[3],+h[1],+h[2]); let ms=wall-tzOffsetMin_(tz,wall)*6e4; ms=wall-tzOffsetMin_(tz,ms)*6e4;
+    const k=new Date(ms+9*3600e3), p=n=>String(n).padStart(2,'0');
+    return {d:`${k.getUTCFullYear()}-${p(k.getUTCMonth()+1)}-${p(k.getUTCDate())}`, t:`${p(k.getUTCHours())}:${p(k.getUTCMinutes())}`};
+  }catch(e){ return null; }
+}
+function schedToKst_(v, tz){
+  const o={...v}; const a=localToKst_(o.start,o.startTime,tz); if(a){ o.start=a.d; o.startTime=a.t; }
+  const b=localToKst_(o.end,o.endTime,tz); if(b){ o.end=b.d; o.endTime=b.t; } return o;
+}
+function mapSchedulesToEvents_(sched, events, tz){
   const out={}; if(!sched || typeof sched!=='object') return out;
   const norm=k=>{ const s=String(k||'').trim(); if(/^풀|full|42\.?195|마라톤$/i.test(s)) return 'FULL'; if(/하프|half|21\.?0975?/i.test(s)) return 'HALF'; return normalizeEventKey_(s); };
-  Object.keys(sched).forEach(k=>{ const v=sched[k]; if(!v||typeof v!=='object') return; const ev=events.find(e=>e===k) || events.find(e=>norm(e)===norm(k)); if(ev) out[ev]={...v, status:''}; });
+  Object.keys(sched).forEach(k=>{ const v=sched[k]; if(!v||typeof v!=='object') return; const ev=events.find(e=>e===k) || events.find(e=>norm(e)===norm(k)); if(ev) out[ev]=schedToKst_({...v, status:''}, tz); });
   return out;
 }
 
@@ -6170,7 +6185,7 @@ document.getElementById('applyAiBtn').addEventListener('click', async ()=>{
     if(res && res.limit){ setApplyAiLeft_(0); showApplyLimit_(res.site || raceSiteUrl_(race)); return; }
     toast((res&&res.error)||'조회 실패'); return;
   }
-  race.applyType=res.applyType||''; race.applyUrl=res.applyUrl||''; race.eventSchedules=res.eventSchedules||{};
+  race.applyType=res.applyType||''; race.applyUrl=res.applyUrl||''; race.eventSchedules=res.eventSchedules||{}; if(res.tz && !race.tz) race.tz=res.tz;
   if(state.activeRace===race){ renderApplyStatusViewOnly_(race,'applyStatusEditor'); renderApplyAiBtn_(race); renderRaceBell_(race); }
   renderMine(); renderRaces();
   if(typeof res.left==='number') setApplyAiLeft_(res.left);
