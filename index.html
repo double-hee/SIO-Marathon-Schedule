@@ -997,6 +997,10 @@
   .gm-bar{display:flex; align-items:center; gap:10px; justify-content:space-between; padding:10px 12px; margin-bottom:10px; border-radius:12px; background:#EAF4EE; color:#24563b; font-size:13px; line-height:1.45;}
   .gm-bar[hidden]{display:none;}
   .gm-bar .btn{flex:none; height:32px; padding:0 12px; font-size:13px;}
+  .gm-bar .gm-acts{display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex:none;}
+  .gm-bar .gm-x{border:0; background:none; color:#6b7a70; font-size:12px; text-decoration:underline; cursor:pointer; padding:0;}
+  .gm-send{display:block; width:calc(100% - 24px); margin:6px 12px 12px; height:40px; border-radius:10px; border:1.5px dashed #2f7a52; background:#F2FAF5; color:#24563b; font-weight:800; font-size:14px; cursor:pointer;}
+  .gm-send:disabled{opacity:.6;}
   .ai-refresh svg{width:16px; height:16px;}
   .ai-refresh.busy svg{animation:aiSpin 1s linear infinite;}
   .ai-refresh:disabled{opacity:.7;}
@@ -1279,6 +1283,7 @@
     </section>
 
     <section id="t-week" hidden>
+      <div class="gm-bar" id="gmBarW" hidden></div>
       <div style="display:flex; gap:8px; margin-bottom:10px">
         <button class="btn sm" type="button" id="toNow">이번 주로</button>
         <button class="btn sm" type="button" id="replanBtn">남은 주 다시 짜기</button>
@@ -2270,13 +2275,14 @@ function loadCachedData(){
     state.inactiveMembers = cached.inactiveMembers || [];
     state.admins = cached.admins || [];
     state.garmin = cached.garmin || [];
+    state.garminClient = cached.garminClient || '';
     return true;
   }catch(e){ return false; }
 }
 function saveCachedData(){
   try{
     localStorage.setItem(DATA_CACHE_KEY, JSON.stringify({
-      races: state.races, entries: state.entries, records: state.records, members: state.members, inactiveMembers: state.inactiveMembers, admins: state.admins, garmin: state.garmin
+      races: state.races, entries: state.entries, records: state.records, members: state.members, inactiveMembers: state.inactiveMembers, admins: state.admins, garmin: state.garmin, garminClient: state.garminClient
     }));
   }catch(e){}
 }
@@ -2292,6 +2298,7 @@ async function loadAll(background){
     state.inactiveMembers = data.inactiveMembers || [];
     state.admins = data.admins || [];
     state.garmin = data.garmin || [];
+    state.garminClient = data.garminClient || '';
     saveCachedData();
     // 로그인 유지 중인데 최신 명단에서 이름이 없어졌으면(삭제됨) 첫 화면으로
     if(state.user && getAutoLogin_()===state.user && !state.members.includes(state.user) && !(state.inactiveMembers||[]).includes(state.user)){
@@ -4372,6 +4379,7 @@ const GM_LS_='sio-garmin-last';
 const isRun_=a=>/run/i.test(a.type||'') || /러닝|달리기|run/i.test(a.name||'');
 window.garminLastSync_=()=>{ try{ const t=JSON.parse(localStorage.getItem(GM_LS_)||'null'); return t&&t.user===state.user ? new Date(t.at).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}) : ''; }catch(e){ return ''; } };
 function garminAutoSync_(){
+  if(garminHandleReturn_()) return;
   if(!(state.garmin||[]).includes(state.user)) return;
   try{ const t=JSON.parse(localStorage.getItem(GM_LS_)||'null'); if(t && t.user===state.user && Date.now()-t.at < 10*60000) return; }catch(e){}
   garminSync_(false);
@@ -4395,6 +4403,41 @@ async function garminSync_(manual){
   }
 }
 window.garminSync_=garminSync_;
+// ----- 가민 연결 (OAuth2 PKCE): 가민 로그인 → 이 앱 주소로 돌아옴(?code=&state=) → 서버가 토큰 교환 -----
+const GM_PKCE_='sio-garmin-pkce';
+const gmB64u_=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const gmRedirect_=()=>location.origin+location.pathname;
+async function garminConnectStart_(){
+  if(!state.garminClient){ toast('가민 연결이 아직 준비 중이에요'); return; }
+  const rnd=n=>gmB64u_(crypto.getRandomValues(new Uint8Array(n)));
+  const verifier=rnd(48), st=rnd(16);
+  const challenge=gmB64u_(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  try{ localStorage.setItem(GM_PKCE_, JSON.stringify({verifier, state:st, user:state.user, at:Date.now()})); }catch(e){}
+  location.href='https://connect.garmin.com/oauth2Confirm?'+new URLSearchParams({response_type:'code', client_id:state.garminClient, code_challenge:challenge, code_challenge_method:'S256', redirect_uri:gmRedirect_(), state:st});
+}
+window.garminConnectStart_=garminConnectStart_;
+function garminHandleReturn_(){
+  const q=new URLSearchParams(location.search); if(!q.get('state') || !(q.get('code')||q.get('error'))) return false;
+  let pk=null; try{ pk=JSON.parse(localStorage.getItem(GM_PKCE_)||'null'); }catch(e){}
+  if(!pk || pk.state!==q.get('state')) return false;
+  history.replaceState(null,'',gmRedirect_()+location.hash);
+  try{ localStorage.removeItem(GM_PKCE_); }catch(e){}
+  if(q.get('error') || !q.get('code')){ toast('가민 연결을 취소했어요'); return true; }
+  if(pk.user!==state.user){ toast('연결을 시작한 회원과 지금 회원이 달라요. 다시 연결해 주세요'); return true; }
+  toast('⌚ 가민 연결하는 중…');
+  apiPost('garminConnect',{name:state.user, code:q.get('code'), verifier:pk.verifier, redirectUri:gmRedirect_()}).then(r=>{
+    if(r&&r.ok){ state.garmin=r.garmin||[...(state.garmin||[]),state.user]; saveCachedData(); toast('⌚ 가민을 연결했어요. 이제부터 달린 기록이 자동으로 들어와요'); if(window.tpRenderLog) window.tpRenderLog(); if(window.tpRenderWeeks) window.tpRenderWeeks(); }
+    else toast('가민 연결 실패'+(r&&r.error?` · ${r.error}`:''));
+  });
+  return true;
+}
+async function garminDisconnect_(){
+  if(!confirm('가민 연결을 끊을까요?\n가민에서 받아 둔 활동 기록도 서버에서 지워져요. (훈련 일지에 이미 들어간 기록은 남아요)')) return;
+  const r=await apiPost('garminDisconnect',{name:state.user});
+  if(r&&r.ok){ state.garmin=r.garmin||[]; saveCachedData(); toast('가민 연결을 끊었어요'); if(window.tpRenderLog) window.tpRenderLog(); if(window.tpRenderWeeks) window.tpRenderWeeks(); }
+  else toast('연결을 끊지 못했어요');
+}
+window.garminDisconnect_=garminDisconnect_;
 // 대회 당일 달린 기록 중 종목 거리와 가장 가까운 것(±15%)을 달성 기록 칸에 넣음. 이미 적어 둔 기록은 그대로
 function evKmOf_(ev){ const s=String(ev||'').toUpperCase(); if(s.includes('FULL')||/풀/.test(ev)) return 42.195; if(s.includes('HALF')||/하프/.test(ev)) return 21.0975; const m=String(ev||'').match(/(\d+(\.\d+)?)/); return m?parseFloat(m[1]):0; }
 async function garminFillRaceRecords_(runs){
@@ -7719,6 +7762,8 @@ function curWeekIdx(){ const t=ymd(TODAY); return Math.max(0,P.weeks.findIndex(w
 // 지난 주는 접어 두고(펼쳐 볼 수 있음), 이번 주는 남색 머리로 강조하고 처음부터 펼쳐 둠
 let showPast=false;
 function renderWeeks(){
+  renderGmBar_('week');
+  const gmOn=(state.garmin||[]).includes(state.user);
   const cw=curWeekIdx(); if(!openWeeks.size) openWeeks.add(cw);
   const t=ymd(TODAY);
   const pastDone=P.weeks.slice(0,cw).reduce((n,w)=>n+w.days.filter(d=>d.done).length,0), pastSes=P.weeks.slice(0,cw).reduce((n,w)=>n+w.days.filter(d=>d.type!=='rest'&&d.type!=='none').length,0);
@@ -7731,11 +7776,13 @@ function renderWeeks(){
       <div class="wbar"><i style="width:${plan?Math.min(100,done/plan*100):0}%"></i></div>
       ${open?`<div class="daylist">${w.days.filter(d=>d.type!=='none').map((d,_)=>{ const di=w.days.indexOf(d), dt=new Date(d.date);
         return `<div class="day ${d.type}${d.done?' done':''}${d.date===t?' today':''}"><div class="dt"><b>${DOW[dow0(dt)]}</b>${mdd(dt)}</div><div style="min-width:0"><div class="tt">${d.type!=='rest'?`<span class="tag ${d.type}">${{easy:'조깅',point:'포인트',long:'롱런',race:'대회'}[d.type]}</span>`:''}${esc(d.title)}</div><div class="ds">${esc(withKmh(d.desc))}${d.done&&d.actKm?` · <b style="color:var(--green)">${d.actKm}km${d.actMin?` ${d.actMin}분`:''}</b>`:''}</div></div>
-          <div class="dact">${d.type!=='rest'?`<button type="button" class="ck${d.done?' on':''}" data-w="${wi}" data-d="${di}" aria-label="완료 표시">✓</button>`:''}${d.type!=='race'?`<button type="button" class="ed" data-w="${wi}" data-d="${di}" aria-label="고치기">✎</button>`:''}</div></div>`; }).join('')}</div>`:''}</div>`; }).join('');
+          <div class="dact">${d.type!=='rest'?`<button type="button" class="ck${d.done?' on':''}" data-w="${wi}" data-d="${di}" aria-label="완료 표시">✓</button>`:''}${d.type!=='race'?`<button type="button" class="ed" data-w="${wi}" data-d="${di}" aria-label="고치기">✎</button>`:''}</div></div>`; }).join('')}
+        ${gmOn && w.days.some(d=>d.date>=t && gmSendable_(d)) ? `<button type="button" class="gm-send" data-gw="${wi}">⌚ 이 주 훈련 워치로 보내기${w.days.some(d=>d.gmSent)?' · 보냄':''}</button>`:''}</div>`:''}</div>`; }).join('');
 }
 $('weeks').onclick=e=>{
   if(e.target.closest('#pastTg')){ showPast=!showPast; renderWeeks(); return; }
   const h=e.target.closest('.week-h'); if(h){ const i=+h.dataset.w; openWeeks.has(i)?openWeeks.delete(i):openWeeks.add(i); renderWeeks(); return; }
+  const gs=e.target.closest('.gm-send'); if(gs){ sendWeekToGarmin_(+gs.dataset.gw, gs); return; }
   const ck=e.target.closest('.ck'); if(ck){ openDone(+ck.dataset.w,+ck.dataset.d); return; }   // 완료한 날도 창을 열어 입력한 기록을 보여주고 고치거나 취소
   const ed=e.target.closest('.ed'); if(ed) openEdit(+ed.dataset.w,+ed.dataset.d);
 };
@@ -7789,10 +7836,17 @@ function renderRace(){
 $('checklist').onchange=e=>{ const k=Object.keys(P.checklist)[+e.target.dataset.i]; P.checklist[k]=e.target.checked; save(); renderRace(); };
 $('clAdd').onclick=()=>{ const v=$('clNew').value.trim(); if(!v) return; P.checklist[v]=false; $('clNew').value=''; save(); renderRace(); };
 
-function renderGmBar_(){ const b=$('gmBar'); if(!b) return; const on=(state.garmin||[]).includes(state.user); b.hidden=!on; if(!on) return;
-  const t=window.garminLastSync_&&window.garminLastSync_();
-  b.innerHTML=`<span>⌚ 가민 연결됨 · 달린 기록이 훈련 일지에 자동으로 들어가요${t?` · 마지막 동기화 ${t}`:''}</span><button type="button" class="btn" id="gmSyncBtn">지금 동기화</button>`;
-  $('gmSyncBtn').onclick=()=>window.garminSync_ && window.garminSync_(true); }
+function renderGmBar_(which){
+  const on=(state.garmin||[]).includes(state.user), can=!!state.garminClient;
+  const b=$(which==='week'?'gmBarW':'gmBar'); if(!b) return;
+  b.hidden=!(on||can); if(b.hidden) return;
+  if(!on){ b.innerHTML=`<span>⌚ 가민을 연결하면 달린 기록이 훈련 일지·대회 기록에 자동으로 들어가고, 훈련 계획을 워치로 보낼 수 있어요</span><button type="button" class="btn" data-gm="connect">가민 연결</button>`; }
+  else if(which==='week'){ b.innerHTML=`<span>⌚ 가민 연결됨 · 주차를 펼쳐 <b>워치로 보내기</b>를 누르면 그 주 훈련이 가민 캘린더와 워치에 들어가요</span>`; }
+  else { const t=window.garminLastSync_&&window.garminLastSync_();
+    b.innerHTML=`<span>⌚ 가민 연결됨 · 달린 기록이 훈련 일지에 자동으로 들어가요${t?` · 마지막 동기화 ${t}`:''}</span><span class="gm-acts"><button type="button" class="btn" id="gmSyncBtn" data-gm="sync">지금 동기화</button><button type="button" class="gm-x" data-gm="off">연결 끊기</button></span>`; }
+  b.onclick=e=>{ const g=e.target.closest('[data-gm]'); if(!g) return;
+    if(g.dataset.gm==='connect') window.garminConnectStart_(); else if(g.dataset.gm==='sync') window.garminSync_(true); else if(g.dataset.gm==='off') window.garminDisconnect_(); };
+}
 function renderLog(){
   let plan=0, act=0, ses=0, done=0, min=0, minKm=0; const rows=[], bars=[];
   const extra=Array.isArray(P.extra)?P.extra:[];
@@ -7801,7 +7855,7 @@ function renderLog(){
     extra.filter(x=>x.date>=w.mon && x.date<=end).forEach(x=>{ const k=+x.km||0; wa+=k; if(x.min){ min+=x.min; minKm+=k; } rows.push({w,d:{date:x.date, title:'추가 러닝 · '+x.title, note:x.note, actMin:x.min}, k}); });
     plan+=wp; act+=wa; bars.push({no:w.no,wp,wa}); });
   rows.sort((a,b)=>String(a.d.date).localeCompare(String(b.d.date)));
-  renderGmBar_();
+  renderGmBar_('log');
   $('logTiles').innerHTML=[['계획 거리',plan.toFixed(0),'km'],['실제 거리',act.toFixed(1),'km'],['이행률',ses?Math.round(done/ses*100):0,`% · ${done}/${ses}`],['평균 페이스',minKm?fmtP(min*60/minKm):'—',minKm?`/km · 시속 ${kmh(min*60/minKm)}`:'']].map(([k,v,u])=>`<div class="tile"><div class="k">${k}</div><div class="v">${v}<small> ${u}</small></div></div>`).join('');
   const mx=Math.max(10,...bars.map(b=>Math.max(b.wp,b.wa)));
   $('logBars').innerHTML=bars.map(b=>`<div class="bar-r"><b>${b.no}주</b><div class="bar"><i class="p" style="width:${b.wp/mx*100}%"></i><i class="a" style="width:${b.wa/mx*100}%"></i></div><span>${b.wa.toFixed(1)}/${b.wp.toFixed(0)}km</span></div>`).join('');
@@ -8176,6 +8230,46 @@ window.tpApplyGarmin=async function(runs){
   if(n){ P=plan; save(); if(!$('plan').hidden && tpBootedFor===ME) renderPlan(); }
   return n;
 };
+// ⌚ 훈련 계획 하루 → 가민 워크아웃 (페이스 목표 ±10초)
+function gmSendable_(d){ return !!d && !['rest','none','race'].includes(d.type) && (+d.km||0)>0; }
+function gmWorkout_(d){
+  const z=zones(), spd=p=>[+(1000/(p+10)).toFixed(3), +(1000/Math.max(120,p-10)).toFixed(3)];
+  let order=0; const st=(intensity, meters, pace, desc)=>{ const o={type:'WorkoutStep', stepOrder:++order, intensity, description:desc||'', durationType:meters?'DISTANCE':'OPEN', durationValue:meters?Math.round(meters):null, targetType:pace?'PACE':'OPEN'}; if(pace){ const [lo,hi]=spd(pace); o.targetValueLow=lo; o.targetValueHigh=hi; } return o; };
+  const km=+d.km||0, t=String(d.title||''), steps=[]; let m;
+  if((m=t.match(/인터벌\s*1km\s*×\s*(\d+)/))){
+    const n=+m[1], rest=Math.max(0,km-n), wu=Math.max(1,Math.round(rest*0.6*2)/2), cd=Math.max(1,rest-wu);
+    steps.push(st('WARMUP', wu*1000, z.easy, '워밍업 조깅'));
+    const rep={type:'WorkoutRepeatStep', stepOrder:++order, repeatType:'REPEAT_UNTIL_STEPS_CMPLT', repeatValue:n, intensity:'INTERVAL', steps:[]};
+    rep.steps.push(st('INTERVAL', 1000, z.interval, '1km 빠르게'));
+    rep.steps.push({type:'WorkoutStep', stepOrder:++order, intensity:'RECOVERY', description:'90초~2분 천천히', durationType:'TIME', durationValue:90, targetType:'OPEN'});
+    steps.push(rep); steps.push(st('COOLDOWN', cd*1000, z.easy+15, '쿨다운'));
+  }else if((m=t.match(/(템포런|마라톤 페이스|레이스 페이스 점검)\s*(\d+(\.\d+)?)km/))){
+    const main = m[1]==='레이스 페이스 점검' ? Math.max(2,km-3) : +m[2], pace = m[1]==='템포런' ? z.tempo : z.mp;
+    const rest=Math.max(0,km-main), wu=Math.max(1,Math.round(rest*0.6*2)/2), cd=Math.max(0,rest-wu);
+    steps.push(st('WARMUP', wu*1000, z.easy, '워밍업 조깅')); steps.push(st('ACTIVE', main*1000, pace, m[1])); if(cd>0) steps.push(st('COOLDOWN', cd*1000, z.easy+15, '쿨다운'));
+  }else if(d.type==='long' && /^롱런/.test(t)){
+    const bu=Math.min(10,Math.round(km*.3));
+    steps.push(st('ACTIVE', (km-bu)*1000, z.easy, '편하게')); if(bu>0) steps.push(st('ACTIVE', bu*1000, z.mp+8, '후반 빌드업'));
+  }else{
+    steps.push(st('ACTIVE', km*1000, /셰이크아웃/.test(t)?z.easy+10:z.easy, d.desc||'편한 속도'));
+  }
+  return { workoutName:('SIO '+t).slice(0,60), description:String(d.desc||'').slice(0,500), sport:'RUNNING', workoutProvider:'SIO', workoutSourceId:'SIO', isSessionTransitionEnabled:false,
+    estimatedDistanceInMeters:Math.round(km*1000), segments:[{segmentOrder:1, sport:'RUNNING', steps}] };
+}
+window.gmWorkout_=gmWorkout_;
+async function sendWeekToGarmin_(wi, btn){
+  const t=ymd(TODAY), days=P.weeks[wi].days.filter(d=>d.date>=t && gmSendable_(d));
+  if(!days.length){ toast('보낼 훈련이 없어요'); return; }
+  if(!confirm(`${P.weeks[wi].no}주차 훈련 ${days.length}개를 가민 캘린더로 보낼까요?\n워치를 동기화하면 그날 워크아웃으로 떠요. 이미 보낸 날은 새 내용으로 바뀌어요.`)) return;
+  btn.disabled=true; btn.textContent='⌚ 보내는 중…';
+  const r=await apiPost('garminSendWorkouts',{name:state.user, items:days.map(d=>({date:d.date, workout:gmWorkout_(d)}))});
+  const ok=(r&&r.done)||[];
+  days.forEach(d=>{ if(ok.includes(d.date)) d.gmSent=true; }); if(ok.length) save();
+  renderWeeks();
+  if(ok.length && !(r.fail||[]).length) toast(`⌚ ${ok.length}개를 보냈어요. 워치를 동기화하면 들어와요`);
+  else toast(`⌚ ${ok.length}개 보냄${(r&&r.fail||[]).length?` · ${r.fail.length}개 실패 (${r.fail[0].error})`:''}${r&&r.error?` · ${r.error}`:''}`);
+}
+window.tpRenderWeeks=()=>{ if(P && !$('plan').hidden && tab==='week') renderWeeks(); };
 window.tpRenderLog=()=>{ if(P && !$('plan').hidden && tab==='log') renderLog(); };
 // 계산기 버튼: 로그인한 뒤 모든 화면에서 보임. 지금 화면 제목 줄(내 대회 / 대회 전체) 오른쪽에 붙어 있다가
 // 제목 줄이 스크롤로 화면 위로 사라지면 화면 맨 위에 고정. 팝업(z 50 이상)이 열리면 그 뒤에 가려짐
