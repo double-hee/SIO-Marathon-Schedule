@@ -1720,7 +1720,7 @@
     <div id="rfEventSlots"></div>
     <div class="rf-sec">신청 정보 <small>대회 상세의 '신청 정보'와 신청 알림에 쓰여요</small></div>
     <div class="field">
-      <label>신청 방식 (선택)</label>
+      <label>신청 방식</label>
       <select id="rfApplyType">
         <option value="">미정</option>
         <option value="선착순">선착순</option>
@@ -1728,11 +1728,11 @@
       </select>
     </div>
     <div class="field">
-      <label>신청 사이트 (선택)</label>
+      <label>신청 사이트</label>
       <input id="rfApplyUrl" placeholder="https://... (접수하는 페이지)">
     </div>
     <div class="field">
-      <label>종목별 신청 기간 (선택)</label>
+      <label>종목별 신청 기간</label>
       <div id="rfApplyStatusEditor"></div>
     </div>
     <div class="field">
@@ -3609,10 +3609,39 @@ document.getElementById('rfAutoFillBtn').addEventListener('click', async ()=>{
   }
   document.getElementById('rfLink').value = isUrl ? input : (d.link || '');
   if(d.applyUrl) document.getElementById('rfApplyUrl').value = d.applyUrl;
-  if(Object.keys(d.eventSchedules).length) rfEventSchedules = d.eventSchedules; // AI가 신청현황을 찾았을 때만 교체 (못 찾았으면 기존 입력 유지)
+  const evs = collectEventSlotValues_();
+  const got = mapSchedulesToEvents_(d.eventSchedules, evs);
+  if(Object.keys(got).length) rfEventSchedules = {...rfEventSchedules, ...got}; // 찾은 종목만 바꿈 (못 찾은 종목은 기존 입력 유지)
   renderRfApplyStatusEditor_();
-  toast('AI가 정보를 채웠어요 - 확인 후 저장해주세요');
+
+  // 신청 정보(방식·신청 사이트·종목별 기간) 중 빈 것이 있으면 검색으로 한 번 더 찾아 채움
+  const missing = ()=>{ const e=collectEventSlotValues_(); return !document.getElementById('rfApplyType').value || !document.getElementById('rfApplyUrl').value.trim() || e.some(ev=>{ const s=rfEventSchedules[ev]||{}; return !(s.start||s.end); }); };
+  let note='';
+  if(missing() && document.getElementById('rfName').value.trim()){
+    btn.disabled = true; btn.classList.add('btn-loading');
+    const stop2 = startDotsCycle_(btn, '📝 신청 정보 찾는 중');
+    const r2 = await apiPost('checkRaceApplicationStatus', { user: state.user, raceName: document.getElementById('rfName').value.trim(), link: document.getElementById('rfApplyUrl').value.trim() || document.getElementById('rfLink').value.trim(), events: collectEventSlotValues_() });
+    stop2(); btn.classList.remove('btn-loading'); btn.disabled = false; btn.querySelector('.btn-label').textContent = 'AI로 가져오기';
+    if(r2 && r2.ok && r2.data){
+      const a=r2.data;
+      if(!document.getElementById('rfApplyType').value && a.applyType) document.getElementById('rfApplyType').value = a.applyType.includes('추첨')?'추첨':'선착순';
+      const au=(String(a.applyUrl||'').match(/https?:\/\/[^\s<>"']+/)||[''])[0];
+      if(!document.getElementById('rfApplyUrl').value.trim() && au) document.getElementById('rfApplyUrl').value = au;
+      const more = mapSchedulesToEvents_(a.events||{}, collectEventSlotValues_());
+      Object.keys(more).forEach(ev=>{ const s=rfEventSchedules[ev]||{}; if(!(s.start||s.end)) rfEventSchedules[ev]=more[ev]; });
+      renderRfApplyStatusEditor_();
+    }
+    if(missing()) note=' · 신청 정보 일부는 찾지 못했어요. 직접 채워 주세요';
+  }
+  toast('AI가 정보를 채웠어요 - 확인 후 저장해주세요'+note);
 });
+// AI가 준 종목별 신청 기간의 이름(풀·Full·42.195km 등)을 이 대회 종목 칸 이름에 맞춤
+function mapSchedulesToEvents_(sched, events){
+  const out={}; if(!sched || typeof sched!=='object') return out;
+  const norm=k=>{ const s=String(k||'').trim(); if(/^풀|full|42\.?195|마라톤$/i.test(s)) return 'FULL'; if(/하프|half|21\.?0975?/i.test(s)) return 'HALF'; return normalizeEventKey_(s); };
+  Object.keys(sched).forEach(k=>{ const v=sched[k]; if(!v||typeof v!=='object') return; const ev=events.find(e=>e===k) || events.find(e=>norm(e)===norm(k)); if(ev) out[ev]={...v, status:''}; });
+  return out;
+}
 
 document.getElementById('adminAddRaceBtn').addEventListener('click', openRaceFormForAdd);
 const TZ_OPTIONS_ = [
@@ -4431,6 +4460,9 @@ document.getElementById('raceFormSubmit').addEventListener('click', async ()=>{
 
   if(!raceName){ toast('대회명을 입력해주세요'); return; }
   if(!raceDate){ toast('대회일자를 입력해주세요'); return; }
+  // 신청 정보도 필수: 비어 있으면 알려 주고, 아직 발표 전이라 모르는 경우에만 그대로 저장
+  const emptyApply = [!applyType&&'신청 방식', !applyUrl&&'신청 사이트', events.some(ev=>{ const s=rfEventSchedules[ev]||{}; return !(s.start||s.end); })&&'종목별 신청 기간'].filter(Boolean);
+  if(emptyApply.length && !confirm(`신청 정보가 비어 있어요: ${emptyApply.join(', ')}\n\n'AI로 가져오기'로 채우거나 직접 입력해 주세요.\n아직 발표 전이라 모르는 경우에만 [확인]을 눌러 그대로 저장하세요.`)) return;
 
   const btn = document.getElementById('raceFormSubmit');
   btn.disabled = true; btn.textContent = '저장 중…';
