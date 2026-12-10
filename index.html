@@ -1755,7 +1755,7 @@
       <input id="rfApplyUrl" placeholder="https://... (접수하는 페이지)">
     </div>
     <div class="field">
-      <label>종목별 신청 기간</label>
+      <label>종목별 신청 기간 <small style="font-weight:500;color:#8a8378">한국 시간 기준 · 해외 대회도 한국 시간으로 적어요</small></label>
       <div id="rfApplyStatusEditor"></div>
     </div>
     <div class="field">
@@ -2051,10 +2051,13 @@ function applyRowParts_(s, status){
   if(s.start) return {text:`${st(s.start,s.startTime)} 시작`, dday:''};
   return null;
 }
+// 해외(한국과 시차 있는) 대회 → 신청 시각 옆에 '한국 시간'이라고 알려 줌
+function foreignRace_(race){ return !!race && !sameAsSeoul_(race.tz || guessTz_(race), toDateInputValue_(race.raceDate)); }
+const KST_MARK_='한국 시간';
 function applyRowHtml_(s, race, label){
   const applyType=(race&&race.applyType)||'', status=computeApplyStatus_(s), p=applyRowParts_(s,status), tag=applyTagStatus_(s,applyType);
   if(!p && !tag) return '';
-  const left=[applyType, p&&p.text].filter(Boolean).join(' · ');
+  const left=[applyType, p&&p.text].filter(Boolean).join(' · ') + (p && foreignRace_(race) ? ` (${KST_MARK_})` : '');
   return `<div class="ap-line">${label?`<span class="apply-period-item">${escapeHtml(label)}</span>`:''}<span class="ap-text">${escapeHtml(left)}</span><span class="ap-right">${statusTagHtml_(tag)}${p&&p.dday?`<span class="ap-dd">${escapeHtml(p.dday)}</span>`:''}</span></div>`;
 }
 function formatOneSchedule_(s, status, applyType){
@@ -4375,7 +4378,7 @@ let ALERT_BACK_ = false;   // 목록에서 대회를 눌러 들어왔으면 '‹
 let ALERT_RACE_ = null;   // 대회의 🔔로 열었으면 그 대회 id
 const WD_=['일','월','화','수','목','금','토'];
 function fmtStartKo_(s){ const d=new Date(`${s.start}T00:00:00`); return `${d.getMonth()+1}/${d.getDate()}(${WD_[d.getDay()]})${s.time?' '+s.time:''}`; }
-function startMs_(s){ return new Date(`${s.start}T${s.time||'00:00'}:00`).getTime(); }
+function startMs_(s){ return new Date(`${s.start}T${s.time||'00:00'}:00+09:00`).getTime(); }   // 신청 시각은 늘 한국 시간
 function renderAlertPanel_(){
   updateAlertBtn_();
   const now=Date.now(), body=document.getElementById('alertBody'); if(!body) return;
@@ -4390,7 +4393,7 @@ function renderAlertPanel_(){
     calS=open.find(s=>startMs_(s)>now) || null;
     const sub = !st.length ? '신청 기간 미정 · 정해지면 알려 드려요'
       : !open.length ? '신청 마감'
-      : open.map(s=>`${evs(s)} 신청 ${fmtStartKo_(s)}${startMs_(s)<=now?' · 신청중':''}`).join('<br>');
+      : open.map(s=>`${evs(s)} 신청 ${fmtStartKo_(s)}${s.time&&foreignRace_(r)?` (${KST_MARK_})`:''}${startMs_(s)<=now?' · 신청중':''}`).join('<br>');
     const site=raceSiteUrl_(r);
     h+=`<div class="al-race${on?'':' off'}"><div class="nm">${escapeHtml(r.raceName)}<small>${sub}</small></div>
       <button type="button" class="al-badge${on?' on':''}" id="alRaceToggle" aria-pressed="${on}">${on?'🔔 알림 신청됨':'🔕 알림 해제됨'}</button></div>`;
@@ -6049,7 +6052,7 @@ function renderApplyStatusViewOnly_(race, editorElId){
   });
   const period = groups.map(g=>{
     const s=g.s, st=computeApplyStatus_(s), tag=applyTagStatus_(s, race.applyType);
-    const range = (s.start||s.end) ? `${fd(s.start,s.startTime)}${s.end?` ~ ${fd(s.end,s.endTime)}`:' 시작'}` : '';
+    const range = (s.start||s.end) ? `${fd(s.start,s.startTime)}${s.end?` ~ ${fd(s.end,s.endTime)}`:' 시작'}${foreignRace_(race)?` (${KST_MARK_})`:''}` : '';
     const dd = st==='신청예정' && s.start ? ddayLabel_(s.start) : (st==='신청중' && s.end ? `마감 ${ddayLabel_(s.end)}` : '');
     return `<div class="ai-per"><div class="l1"><b>${escapeHtml(g.events.map(eventLabel_).join('·'))}</b>${statusTagHtml_(tag)}${dd?`<span class="ai-dd">${escapeHtml(dd)}</span>`:''}</div>${range?`<div class="l2">${escapeHtml(range)}</div>`:''}${s.note?`<div class="ai-note">${escapeHtml(s.note)}</div>`:''}</div>`;
   }).join('');
