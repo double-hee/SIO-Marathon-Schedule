@@ -1731,6 +1731,10 @@
       <label>장소</label>
       <input id="rfPlace" placeholder="예: 서울 잠실종합운동장">
     </div>
+    <div class="field">
+      <label>현지 시간대 <small style="font-weight:500;color:#8a8378">해외 대회면 한국 시간도 같이 보여 줘요</small></label>
+      <select id="rfTz"></select>
+    </div>
 
     <div class="field">
       <label>종목 개수</label>
@@ -2882,7 +2886,7 @@ function renderMineList(){
     return `<div class="bib-card${isNext?' next-highlight':''}" data-entry="${e.id}">
       ${isNext?'<div class="next-tag">🔥 다음 대회</div>':''}
       <div class="row1">
-        <div><div class="rname">${e.raceName}${dday?`<span class="dday-badge">${dday}</span>`:''}${iAmProxy?`<span class="tag tag-proxy">${escapeHtml(e.name)} 대신 · 대참</span>`:entryTagsHtml_(e)}</div><div class="rdate mono">${fmtDate(e.raceDate)}${race&&race.time?' '+race.time:''} · ${(race&&race.place)||'장소 미정'}</div></div>
+        <div><div class="rname">${e.raceName}${dday?`<span class="dday-badge">${dday}</span>`:''}${iAmProxy?`<span class="tag tag-proxy">${escapeHtml(e.name)} 대신 · 대참</span>`:entryTagsHtml_(e)}</div><div class="rdate mono">${fmtDate(e.raceDate)}${race&&race.time?' '+race.time:''}${escapeHtml(kstSuffix_(race))} · ${(race&&race.place)||'장소 미정'}</div></div>
         <div class="pill-group">${pillsHtml}</div>
       </div>
       ${myShowSchedule?`<div class="apply-period-row">${applyRowHtml_(mySchedule, race, '')}</div>`:''}
@@ -3204,7 +3208,7 @@ function renderRacesList(){
     return `<div class="bib-card${isNext?' next-highlight':''}" data-race="${r.id}">
       ${isNext?'<div class="next-tag">🔥 다음 대회</div>':''}
       <div class="row1">
-        <div><div class="rname">${r.raceName}${dday?`<span class="dday-badge">${dday}</span>`:''}</div><div class="rdate mono">${fmtDate(r.raceDate)}${r.time?' '+r.time:''} · ${r.place||'장소 미정'}</div></div>
+        <div><div class="rname">${r.raceName}${dday?`<span class="dday-badge">${dday}</span>`:''}</div><div class="rdate mono">${fmtDate(r.raceDate)}${r.time?' '+r.time:''}${escapeHtml(kstSuffix_(r))} · ${r.place||'장소 미정'}</div></div>
         <div class="pill-group">${pillsHtml}</div>
       </div>
       ${applyPeriodHtml}
@@ -3470,6 +3474,7 @@ function openRaceFormForAdd(){
   document.getElementById('rfDate').value = '';
   fillRaceTimeInput_('');
   document.getElementById('rfPlace').value = '';
+  setRfTz_('');
   document.getElementById('rfApplyType').value = '';
   document.getElementById('rfEventCount').value = '';
   renderEventSlots(0);
@@ -3491,6 +3496,7 @@ function openRaceFormForEdit(race){
   document.getElementById('rfDate').value = toDateInputValue_(race.raceDate);
   fillRaceTimeInput_(race.time || '');
   document.getElementById('rfPlace').value = race.place || '';
+  setRfTz_(race.tz || guessTz_(race));
   document.getElementById('rfApplyType').value = race.applyType || '';
   const events = race.events ? race.events.split(',').map(s=>s.trim()).filter(Boolean) : [];
   document.getElementById('rfEventCount').value = events.length || '';
@@ -3571,6 +3577,7 @@ function normalizeAiResult_(d){
     raceName: String(d.raceName ?? '').trim(),
     raceDate: aiDate_(d.raceDate),
     time: aiTime_(d.time),
+    tz: /^[A-Za-z]+\/[A-Za-z0-9_+\-\/]+$/.test(String(d.tz||'')) ? String(d.tz) : '',
     place: String(d.place ?? '').trim(),
     link: /^https?:\/\//i.test(link) ? link : '',
     applyUrl: (String(d.applyUrl ?? '').match(/https?:\/\/[^\s<>"']+/)||[''])[0],
@@ -3621,6 +3628,7 @@ document.getElementById('rfAutoFillBtn').addEventListener('click', async ()=>{
   if(d.raceDate) document.getElementById('rfDate').value = d.raceDate;
   if(d.time) fillRaceTimeInput_(d.time);
   if(d.place) document.getElementById('rfPlace').value = d.place;
+  { const tz = d.tz || guessTz_({place: document.getElementById('rfPlace').value, raceName: document.getElementById('rfName').value}); if(tz) setRfTz_(sameAsSeoul_(tz, document.getElementById('rfDate').value) ? '' : tz); }
   if(d.applyType) document.getElementById('rfApplyType').value = d.applyType;
   if(d.events.length){
     document.getElementById('rfEventCount').value = d.events.length;
@@ -3671,9 +3679,57 @@ const TZ_OPTIONS_ = [
   ['America/Los_Angeles','미국 서부'], ['Pacific/Honolulu','하와이'], ['Australia/Sydney','호주 동부 (시드니·멜버른)'], ['Pacific/Auckland','뉴질랜드']
 ];
 // 대회가 열리는 곳의 시간대. 기본은 한국이고, 해외에서 열린 대회는 기록 화면 ⚙️ 설정에서 이 기기에만 바꿀 수 있어요
+// 해외 대회: 장소·대회명으로 시간대 짐작 (관리자가 '현지 시간대'를 정하지 않은 옛 대회용)
+const TZ_GUESS_ = [
+  [/honolulu|hawaii|하와이|호놀룰루|kona|maui/i,'Pacific/Honolulu'],
+  [/new ?york|뉴욕|boston|보스턴|philadelphia|washington|marine corps|toronto|토론토/i,'America/New_York'],
+  [/chicago|시카고|twin cities/i,'America/Chicago'],
+  [/los ?angeles|로스앤젤레스|san francisco|샌프란|san diego|seattle|시애틀|vancouver|밴쿠버|las vegas|라스베이거스/i,'America/Los_Angeles'],
+  [/london|런던|edinburgh|dublin|더블린|lisbon|리스본/i,'Europe/London'],
+  [/berlin|베를린|paris marathon|marathon de paris|파리 ?마라톤|amsterdam|암스테르담|frankfurt|프랑크푸르트|valencia|발렌시아|barcelona|바르셀로나|rome|로마 ?마라톤|seville|세비야|vienna|빈 ?마라톤|munich|뮌헨|prague|프라하/i,'Europe/Paris'],
+  [/athens|아테네|helsinki/i,'Europe/Athens'],
+  [/istanbul|이스탄불/i,'Europe/Istanbul'],
+  [/sydney|시드니|melbourne|멜버른/i,'Australia/Sydney'],
+  [/gold ?coast|골드코스트|brisbane|브리즈번/i,'Australia/Brisbane'],
+  [/auckland|오클랜드|queenstown/i,'Pacific/Auckland'],
+  [/bangkok|방콕|chiang ?mai|치앙마이|phuket|푸켓|hanoi|하노이|ho ?chi ?minh|호치민|da ?nang|다낭|phu ?quoc|푸꾸옥|nha ?trang|나트랑/i,'Asia/Bangkok'],
+  [/taipei|타이베이|타이페이|hong ?kong|홍콩|singapore|싱가포르|shanghai|상하이|beijing|베이징|xiamen|샤먼|manila|마닐라|cebu|세부|kuala ?lumpur|쿠알라룸푸르|kota kinabalu|코타키나발루/i,'Asia/Shanghai'],
+  [/dubai|두바이/i,'Asia/Dubai']
+];
+function guessTz_(race){
+  const t=`${(race&&race.place)||''} ${(race&&race.raceName)||''}`;
+  const hit=TZ_GUESS_.find(([re])=>re.test(t)); return hit ? hit[1] : '';
+}
+function tzOffsetMin_(tz, ms){   // 그 시각에 tz가 UTC보다 몇 분 빠른지
+  const p={}; new Intl.DateTimeFormat('en-US',{timeZone:tz,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}).formatToParts(new Date(ms)).forEach(x=>{ p[x.type]=x.value; });
+  return (Date.UTC(+p.year, +p.month-1, +p.day, +p.hour%24, +p.minute) - Math.floor(ms/6e4)*6e4)/6e4;
+}
+function sameAsSeoul_(tz, ymd){
+  if(!tz || tz==='Asia/Seoul') return true;
+  try{ const ms=Date.parse((ymd||new Date().toISOString().slice(0,10))+'T03:00:00Z'); return tzOffsetMin_(tz, ms)===tzOffsetMin_('Asia/Seoul', ms); }catch(e){ return true; }
+}
+function setRfTz_(tz){
+  const sel=document.getElementById('rfTz'); if(!sel) return;
+  const opts=TZ_OPTIONS_.slice(); if(tz && !opts.some(o=>o[0]===tz)) opts.push([tz, tz]);
+  sel.innerHTML=opts.map(([v,l])=>`<option value="${v}">${l}</option>`).join(''); sel.value=tz||'';
+}
+// 해외 대회면 출발 시각을 한국 시간으로 바꾼 글 (예: "한국 12/14(월) 00:00"). 한국과 시차가 없으면 ''
+function kstLabel_(race){
+  if(!race || !race.time) return '';
+  const tz=race.tz || guessTz_(race); const ymd=toDateInputValue_(race.raceDate);
+  const m=String(race.time).match(/^(\d{1,2}):(\d{2})/); if(!tz || !ymd || !m || sameAsSeoul_(tz, ymd)) return '';
+  try{
+    const [y,mo,d]=ymd.split('-').map(Number), wall=Date.UTC(y,mo-1,d,+m[1],+m[2]);
+    let ms=wall - tzOffsetMin_(tz, wall)*6e4; ms=wall - tzOffsetMin_(tz, ms)*6e4;
+    const k=new Date(ms + 9*3600e3), W=['일','월','화','수','목','금','토'];
+    return `한국 ${k.getUTCMonth()+1}/${k.getUTCDate()}(${W[k.getUTCDay()]}) ${String(k.getUTCHours()).padStart(2,'0')}:${String(k.getUTCMinutes()).padStart(2,'0')}`;
+  }catch(e){ return ''; }
+}
+const kstSuffix_=race=>{ const k=kstLabel_(race); return k ? ` (${k})` : ''; };
 function raceTz_(race){
   let t = '';
   try{ t = JSON.parse(localStorage.getItem('sio-trk-tz-'+(race&&race.id)) || '""') || ''; }catch(e){}
+  if(!t && race) t = race.tz || guessTz_(race);
   if(!t) return 'Asia/Seoul';
   try{ new Intl.DateTimeFormat('en-US',{timeZone:t}); return t; }catch(e){ return 'Asia/Seoul'; }
 }
@@ -4452,6 +4508,7 @@ document.getElementById('raceFormSubmit').addEventListener('click', async ()=>{
   const applyType = document.getElementById('rfApplyType').value;
   const link = document.getElementById('rfLink').value.trim();
   const applyUrl = document.getElementById('rfApplyUrl').value.trim();
+  const tz = document.getElementById('rfTz').value;
   const memo = document.getElementById('rfMemo').value.trim();
 
   // 종목 칸에 값은 있는데 완성되지 않은(예: 'HAL'처럼 HALF/FULL을 끝까지 안 쓴) 값이 있으면 저장 막고 지움
@@ -4492,7 +4549,7 @@ document.getElementById('raceFormSubmit').addEventListener('click', async ()=>{
   btn.disabled = true; btn.textContent = '저장 중…';
 
   if(raceFormMode==='add'){
-    const res = await apiPost('addRaceFull', { user: state.user, raceName, raceDate, time, place, applyType, applyUrl, events, eventSchedules: rfEventSchedules, link, memo });
+    const res = await apiPost('addRaceFull', { user: state.user, raceName, raceDate, time, place, applyType, applyUrl, tz, events, eventSchedules: rfEventSchedules, link, memo });
     btn.disabled = false; btn.textContent = '저장';
     if(!res.ok){ toast(res.error||'추가 실패'); return; }
     state.races.push(res.race);
@@ -4500,7 +4557,7 @@ document.getElementById('raceFormSubmit').addEventListener('click', async ()=>{
     toast('대회가 추가되었습니다');
     renderMine(); renderRaces();
   }else{
-    const res = await apiPost('updateRaceFull', { user: state.user, raceId: raceFormEditingId, raceName, raceDate, time, place, applyType, applyUrl, events, eventSchedules: rfEventSchedules, link, memo });
+    const res = await apiPost('updateRaceFull', { user: state.user, raceId: raceFormEditingId, raceName, raceDate, time, place, applyType, applyUrl, tz, events, eventSchedules: rfEventSchedules, link, memo });
     btn.disabled = false; btn.textContent = '저장';
     if(!res.ok){ toast(res.error||'수정 실패'); return; }
     const idx = state.races.findIndex(r=>r.id===raceFormEditingId);
@@ -5931,7 +5988,7 @@ async function openRaceModal(raceId){
 
   document.getElementById('raceTitle').textContent = race.raceName;
   const timeStr = race.time ? ` ${race.time}` : '';
-  document.getElementById('raceSub').textContent = `${fmtDate(race.raceDate)}${timeStr}`;
+  document.getElementById('raceSub').textContent = `${fmtDate(race.raceDate)}${timeStr}${kstSuffix_(race)}`;
 
   const allEvents = getEventOptionsForRace_(race);
   document.getElementById('raceAllEventsRow').innerHTML = allEvents.length
