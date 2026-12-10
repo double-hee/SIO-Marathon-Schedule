@@ -6097,18 +6097,23 @@ function showApplyLimit_(site){
   if(u){ a.href=u; a.hidden=false; } else { a.href='https://www.google.com/search?q='+encodeURIComponent(((state.activeRace||{}).raceName||'')+' 접수'); a.hidden=false; }
   open_('applyLimitOverlay');
 }
+const applyAiKey_=()=>'sio_applyai_'+(state.user||'')+'_'+ymdLocal_(new Date());
+const applyAiLeft_=()=>{ try{ const v=localStorage.getItem(applyAiKey_()); return v===null ? null : Number(v); }catch(e){ return null; } };
+const setApplyAiLeft_=n=>{ try{ Object.keys(localStorage).filter(k=>k.startsWith('sio_applyai_') && k!==applyAiKey_()).forEach(k=>localStorage.removeItem(k)); localStorage.setItem(applyAiKey_(), String(n)); }catch(e){} };
 document.getElementById('applyAiBtn').addEventListener('click', async ()=>{
   const race=state.activeRace, b=document.getElementById('applyAiBtn'); if(!race || b.disabled) return;
+  if(applyAiLeft_()===0){ showApplyLimit_(raceSiteUrl_(race)); return; }   // 오늘 횟수를 다 썼으면 서버에 묻지 않고 바로 안내
   b.disabled=true; b.classList.add('busy'); const lb=b.querySelector('span'); lb.textContent='찾는 중…';
   let res; try{ res=await apiPost('refreshApplyInfo', { user: state.user, raceId: race.id }); }catch(e){ res={ok:false,error:'연결 실패'}; }
   b.disabled=false; b.classList.remove('busy'); lb.textContent='AI로 새로 찾기';
   if(!res || !res.ok){
-    if(res && res.limit){ showApplyLimit_(res.site || raceSiteUrl_(race)); return; }
+    if(res && res.limit){ setApplyAiLeft_(0); showApplyLimit_(res.site || raceSiteUrl_(race)); return; }
     toast((res&&res.error)||'조회 실패'); return;
   }
   race.applyType=res.applyType||''; race.applyUrl=res.applyUrl||''; race.eventSchedules=res.eventSchedules||{};
   if(state.activeRace===race){ renderApplyStatusViewOnly_(race,'applyStatusEditor'); renderApplyAiBtn_(race); renderRaceBell_(race); }
   renderMine(); renderRaces();
+  if(typeof res.left==='number') setApplyAiLeft_(res.left);
   const left = typeof res.left==='number' ? ` (오늘 ${res.left}번 남음)` : '';
   toast((res.changed ? '신청 정보를 새로 채웠어요' : '새로 찾은 신청 정보가 없어요') + left);
 });
