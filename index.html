@@ -2081,7 +2081,7 @@ function formatOneSchedule_(s, status, applyType){
 function combineDateTime_(dateStr, timeStr, endOfDay){
   if(!dateStr) return null;
   const t = timeStr || (endOfDay ? '23:59' : '00:00');
-  const dt = new Date(`${dateStr}T${t}:00`);
+  const dt = new Date(`${String(dateStr).slice(0,10)}T${t}:00+09:00`);   // 신청 시각은 늘 한국 시간
   return isNaN(dt) ? null : dt;
 }
 function computeApplyStatus_(s){
@@ -4291,7 +4291,7 @@ function applyAlerts_(){
   state.races.filter(r=>INTEREST_.has(r.id)).forEach(r=>{
     applyStarts_(r).forEach(s=>{
       if(s.closed || (s.start!==td && s.start!==tm)) return;
-      const at=s.time ? new Date(`${s.start}T${s.time}:00`) : null, mins=at ? (at-now)/60000 : null;
+      const at=s.time ? new Date(`${s.start}T${s.time}:00+09:00`) : null, mins=at ? (at-now)/60000 : null;
       let w, cls='';
       if(s.start===tm){ w=`내일 ${s.time||''} 시작`.replace('  ',' '); cls='tmr'; }
       else if(at && mins>0){ w = mins<=60 ? `${Math.ceil(mins)}분 뒤 시작` : `오늘 ${s.time} 시작`; if(mins<=60) cls='soon'; }
@@ -4496,7 +4496,7 @@ function downloadIcs_(r,s){
   const alarm=(trig,txt)=>L.push('BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${esc(txt)}`,trig,'END:VALARM');
   if(s.time) alertOffsets_().forEach(off=>alarm(off>=0 ? `TRIGGER:-PT${off}M` : `TRIGGER:PT${-off}M`, `${r.raceName} 신청 ${s.time} 시작`));
   else alarm(`TRIGGER;VALUE=DATE-TIME:${utcStamp_(start+8*3600000)}`, `${r.raceName} 신청 오늘 시작`);
-  if(ALERT_PREFS_.eve) alarm(`TRIGGER;VALUE=DATE-TIME:${utcStamp_(new Date(`${s.start}T00:00:00`).getTime()-4*3600000)}`, `${r.raceName} 신청 내일 시작`);
+  if(ALERT_PREFS_.eve) alarm(`TRIGGER;VALUE=DATE-TIME:${utcStamp_(new Date(`${s.start}T00:00:00+09:00`).getTime()-4*3600000)}`, `${r.raceName} 신청 내일 시작`);
   L.push('END:VEVENT','END:VCALENDAR');
   const blob=new Blob([L.join('\r\n')+'\r\n'], {type:'text/calendar;charset=utf-8'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`${r.raceName}_신청알림.ics`.replace(/[\\/:*?"<>|]/g,'_');
