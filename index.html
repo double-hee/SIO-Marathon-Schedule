@@ -3702,6 +3702,23 @@ function prepRace_(r, raw){
   r.eventSchedules = out; return r;
 }
 // 현지 시각을 먼저, 한국 시간을 괄호로: "12/3(목) 23:59 ~ (한국 12/4(금) 18:59)"
+// 메모 속 현지 날짜·시각(예: "12/12 17:00", "12월 12일 오후 5시") 뒤에 한국 시간을 괄호로 붙임
+function noteWithKst_(race, note){
+  const tz=raceLocalTz_(race), rd=toDateInputValue_(race&&race.raceDate);
+  if(!tz || !note) return note;
+  const ry=rd ? +rd.slice(0,4) : new Date().getFullYear(), rdMs=rd ? Date.parse(rd) : Date.now();
+  const kst=(mo,d,h,mi)=>{
+    if(mo<1||mo>12||d<1||d>31||h>24||mi>59) return '';
+    let y=ry; const p2=n=>String(n).padStart(2,'0');
+    if(Date.parse(`${y}-${p2(mo)}-${p2(d)}`) > rdMs + 60*864e5) y--;   // 대회보다 한참 뒤면 지난해 날짜
+    const k=localToKst_(`${y}-${p2(mo)}-${p2(d)}`, `${p2(h%24)}:${p2(mi)}`, tz); if(!k) return '';
+    return ` (한국 ${+k.d.slice(5,7)}/${+k.d.slice(8,10)} ${k.t})`;
+  };
+  const ampm=(ap,h)=>ap==='오후'&&h<12 ? h+12 : ap==='오전'&&h===12 ? 0 : h;
+  return String(note)
+    .replace(/(\d{1,2})\/(\d{1,2})(?:\s*\([^)]{1,3}\))?\s*(오전|오후)?\s*(\d{1,2}):(\d{2})(?!\s*\(한국)/g, (m,mo,d,ap,h,mi)=>m+kst(+mo,+d,ampm(ap,+h),+mi))
+    .replace(/(\d{1,2})월\s*(\d{1,2})일(?:\s*\([^)]{1,3}\))?\s*(오전|오후)?\s*(\d{1,2})(?::(\d{2})|시(?:\s*(\d{1,2})분)?)(?!\s*\(한국)/g, (m,mo,d,ap,h,mi1,mi2)=>m+kst(+mo,+d,ampm(ap,+h),+(mi1||mi2||0)));
+}
 function localRangeText_(race, s, fd){
   const tz=raceLocalTz_(race);
   const a=tz&&kstToLocal_(s.start,s.startTime,tz), b=tz&&kstToLocal_(s.end,s.endTime,tz);
@@ -6103,7 +6120,7 @@ function renderApplyStatusViewOnly_(race, editorElId){
     const lr = (s.start||s.end) ? localRangeText_(race, s, fd) : null;
     const range = lr ? lr.local + (lr.kst ? `\n(한국 ${lr.kst})` : '') : '';
     const dd = st==='신청예정' && s.start ? ddayLabel_(s.start) : (st==='신청중' && s.end ? `마감 ${ddayLabel_(s.end)}` : '');
-    return `<div class="ai-per"><div class="l1"><b>${escapeHtml(g.events.map(eventLabel_).join('·'))}</b>${statusTagHtml_(tag)}${dd?`<span class="ai-dd">${escapeHtml(dd)}</span>`:''}</div>${range?`<div class="l2">${escapeHtml(range)}</div>`:''}${s.note?`<div class="ai-note">${escapeHtml(s.note)}</div>`:''}</div>`;
+    return `<div class="ai-per"><div class="l1"><b>${escapeHtml(g.events.map(eventLabel_).join('·'))}</b>${statusTagHtml_(tag)}${dd?`<span class="ai-dd">${escapeHtml(dd)}</span>`:''}</div>${range?`<div class="l2">${escapeHtml(range)}</div>`:''}${s.note?`<div class="ai-note">${escapeHtml(noteWithKst_(race, s.note))}</div>`:''}</div>`;
   }).join('');
   const url=raceSiteUrl_(race);
   const host=u=>{ try{ const x=new URL(u); return (x.hostname.replace(/^www\./,'')+(x.pathname.length>1?x.pathname:'')).slice(0,40)+((x.hostname+x.pathname).length>44?'…':''); }catch(e){ return u; } };
