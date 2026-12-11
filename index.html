@@ -7913,10 +7913,11 @@ async function gemini(prompt, key, model, json=true, retried=false){
   const text=(((body.candidates||[])[0]||{}).content||{}).parts?.map(p=>p.text||'').join('')||'';
   return json?JSON.parse(text.replace(/^```json|```$/g,'').trim()):text;
 }
+// 가민에서 온 기록(거리·시간)은 AI로 보내지 않음 (가민 약관): 완료 여부만 보냄
 function aiPrompt(){
   const tg=P.target, z=zones(), recs=REC_KINDS.map(x=>({lab:x.lab,...P.recs[x.k]})).filter(r=>r.sec);
   const recent=MY_RECORDS.slice(0,10).map(r=>`${r.date} ${r.raceName} ${r.event} ${r.result}`).join('\n');
-  const wk=P.weeks.map(w=>`${w.no}주(${w.mon}~, ${w.phase}): `+w.days.filter(d=>d.type!=='none').map(d=>`${DOW[dow0(new Date(d.date))]} ${d.type==='rest'?'휴식':d.title}${d.done?` [완료 ${d.actKm}km${d.actMin?' '+d.actMin+'분':''}]`:''}`).join(', ')).join('\n');
+  const wk=P.weeks.map(w=>`${w.no}주(${w.mon}~, ${w.phase}): `+w.days.filter(d=>d.type!=='none').map(d=>`${DOW[dow0(new Date(d.date))]} ${d.type==='rest'?'휴식':d.title}${d.done?(d.garminId?' [완료]':` [완료 ${d.actKm}km${d.actMin?' '+d.actMin+'분':''}]`):''}`).join(', ')).join('\n');
   return `너는 한국 러닝 크루의 마라톤 코치야. 아래 러너의 정보를 보고 한국어로, 짧고 구체적으로 답해.
 [목표] ${tg.name} / ${tg.date} / ${tg.event} ${tg.dist}km / 오늘 ${ymd(TODAY)} / 목표 기록 ${fmtT(P.goalSec)} (평균 ${fmtP(z.mp)}/km)
 [한 달 평균 거리] ${P.monthlyKm}km
