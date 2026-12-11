@@ -277,6 +277,10 @@
   /* 회원 관리 */
   .mm-add{display:flex; gap:8px; margin-bottom:10px;}
 
+  .push-lost{display:flex; align-items:center; gap:8px; margin:8px 12px 0; padding:9px 10px 9px 12px; border-radius:12px; background:#FFF1E0; color:#6b3a00; font-size:13.5px; line-height:1.45;}
+  .push-lost span{flex:1;} .push-lost b{color:#b23a2b;}
+  .push-lost .go{flex:0 0 auto; white-space:nowrap; height:32px; padding:0 12px; border-radius:8px; border:0; background:#d9472b; color:#fff; font:inherit; font-weight:700; font-size:13px; cursor:pointer;}
+  .push-lost .x{flex:0 0 auto; border:0; background:none; color:#8a6a40; font-size:15px; padding:4px; cursor:pointer;}
   /* 건의사항 */
   #suggestOverlay .modal{max-width:560px;}
   .sg .btn{display:inline-flex; align-items:center; justify-content:center; height:40px; padding:0 16px; border-radius:10px; border:1px solid #d9d3c8; background:#fff; color:#1d2a44; font:inherit; font-weight:700; font-size:14px; cursor:pointer;}
@@ -1205,6 +1209,7 @@
       <button class="share-ic" id="shareViewBtn" type="button" aria-label="지금 화면 주소 공유" title="지금 화면 주소 공유"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 12.5V3M6.5 6.2 10 2.8l3.5 3.4M5 9.5H4.2A1.2 1.2 0 0 0 3 10.7v5.1A1.2 1.2 0 0 0 4.2 17h11.6a1.2 1.2 0 0 0 1.2-1.2v-5.1a1.2 1.2 0 0 0-1.2-1.2H15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button class="logout" id="logoutBtn">로그아웃</button>
     </header>
+    <div class="push-lost" id="pushLostBar" hidden></div>   <!-- 켜 두었던 알림이 폰·브라우저 쪽에서 꺼졌을 때 -->
     <div class="today-bar" id="todayBar" hidden></div>   <!-- 대회 당일: 오늘 대회 기록 보기 바로가기 -->
     <div class="apply-bar" id="applyBar" hidden></div>   <!-- 🔔 켠 대회: 오늘·내일 신청 시작 -->
 
@@ -4891,11 +4896,12 @@ async function enablePush_(){
   const res=await apiPost('savePushToken',{name:state.user, token, ua:navigator.userAgent});
   if(!res || !res.ok) throw new Error((res&&res.error)||'저장 실패');
   try{ localStorage.setItem(PUSH_LS_, JSON.stringify({token, name:state.user, day:ymdLocal_(new Date())})); }catch(e){}
+  try{ localStorage.setItem(PUSH_WANT_,'1'); }catch(e){}
   toast('이 기기에서 신청 알림을 받아요');
 }
 async function disablePush_(){
   const s=pushLocal_();
-  try{ localStorage.removeItem(PUSH_LS_); }catch(e){}
+  try{ localStorage.removeItem(PUSH_LS_); localStorage.setItem(PUSH_WANT_,'0'); }catch(e){}
   if(s && s.token){
     await apiPost('removePushToken',{token:s.token});
     try{ if(window.firebase && firebase.apps.length) await firebase.messaging().deleteToken(); }catch(e){}
@@ -4905,6 +4911,7 @@ async function disablePush_(){
 // 켜 둔 기기: 하루 한 번(또는 이름이 바뀌면) 토큰을 다시 확인해서 서버에 맞춰 둠
 async function refreshPushToken_(){
   const s=pushLocal_(); if(!s || !pushOn_()) return;
+  try{ if(localStorage.getItem(PUSH_WANT_)!=='1') localStorage.setItem(PUSH_WANT_,'1'); }catch(e){}
   if(s.name===state.user && s.day===ymdLocal_(new Date())) return;
   try{
     const cfg=await pushCfg_(); if(!cfg.enabled) return;
@@ -4913,7 +4920,34 @@ async function refreshPushToken_(){
     if(r && r.ok) localStorage.setItem(PUSH_LS_, JSON.stringify({token, name:state.user, day:ymdLocal_(new Date())}));
   }catch(e){}
 }
-function updateAlertBtn_(){ const b=document.getElementById('alertBtn'); if(b) b.classList.toggle('on', pushOn_()); }
+function updateAlertBtn_(){ const b=document.getElementById('alertBtn'); if(b) b.classList.toggle('on', pushOn_()); renderPushLost_(); }
+// 켜 두었던 알림이 꺼졌는지: 폰·크롬이 권한을 거둬 갔거나, 앱 저장 데이터가 지워진 경우 (직접 끈 경우는 제외)
+const PUSH_WANT_='sio-push-want';
+function pushLostState_(){
+  if(!state.user || pushOn_()) return '';
+  const env=pushEnv_(); if(env==='unsupported' || env==='ios-home') return '';
+  let want=null; try{ want=localStorage.getItem(PUSH_WANT_); }catch(e){}
+  if(want==='0') return '';
+  const had = want==='1' || !!pushLocal_();
+  if(had) return Notification.permission==='denied' ? 'denied' : 'off';
+  if(Notification.permission==='granted') return 'off';   // 저장 데이터만 지워지고 권한은 남은 경우
+  return '';
+}
+function renderPushLost_(){
+  const bar=document.getElementById('pushLostBar'); if(!bar) return;
+  const st=pushLostState_(); bar.hidden=!st; if(!st) return;
+  bar.innerHTML = st==='denied'
+    ? `<span>🔕 이 기기 알림이 <b>차단</b>됐어요. 크롬 설정 → 사이트 설정 → 알림에서 이 앱을 허용해 주세요.</span><button type="button" class="x" data-pl="x" aria-label="닫기">✕</button>`
+    : `<span>🔕 이 기기 알림이 꺼져 있어요</span><button type="button" class="go" data-pl="on">다시 켜기</button><button type="button" class="x" data-pl="x" aria-label="닫기">✕</button>`;
+}
+document.addEventListener('click', async e=>{
+  const t=e.target.closest('#pushLostBar [data-pl]'); if(!t) return;
+  if(t.dataset.pl==='x'){ try{ localStorage.setItem(PUSH_WANT_,'0'); }catch(_){} renderPushLost_(); return; }
+  t.disabled=true; t.textContent='켜는 중…';
+  try{ await enablePush_(); }catch(err){ toast('알림을 켜지 못했어요: '+(err.message||err)); }
+  updateAlertBtn_();
+});
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && state.user) updateAlertBtn_(); });
 // 반복 설정 요약: 예) 10분 전 · 7분 전 · 4분 전
 function repeatTimesText_(pf){
   const out=[]; for(let i=0;i<(pf.count||3);i++){ const off=pf.before-i*pf.every; out.push(off>0 ? (off>=60&&off%60===0? off/60+'시간 전' : off+'분 전') : off===0 ? '정각' : (-off)+'분 후'); }
