@@ -7958,6 +7958,8 @@ function aiPrompt(useGarmin){
   const tg=P.target, z=zones(), recs=REC_KINDS.map(x=>({lab:x.lab,...P.recs[x.k]})).filter(r=>r.sec);
   const recent=MY_RECORDS.slice(0,10).map(r=>`${r.date} ${r.raceName} ${r.event} ${r.result}`).join('\n');
   const wk=P.weeks.map(w=>`${w.no}주(${w.mon}~, ${w.phase}): `+w.days.filter(d=>d.type!=='none').map(d=>`${DOW[dow0(new Date(d.date))]} ${d.type==='rest'?'휴식':d.title}${d.done?(d.garminId&&!useGarmin?' [완료]':` [완료 ${d.actKm}km${d.actMin?' '+d.actMin+'분':''}${d.garminId&&d.note?' '+String(d.note).replace('⌚ 가민 · ',''):''}]`):''}`).join(', ')).join('\n');
+  const since=ymd(addD(new Date(TODAY),-28)), dets=useGarmin && P.gmDetails ? Object.keys(P.gmDetails).filter(k=>k>=since).sort().slice(-14) : [];
+  const dx=dets.length ? `\n[최근 4주 러닝 상세 (가민, 구간은 페이스/평균심박. 심박 드리프트=전반 대비 후반 효율 저하 %, 5% 넘으면 유산소 기반 부족 신호. 심박구간 Z1~Z5=최고심박의 70/80/87/93% 기준)]\n${dets.map(k=>`${k} ${P.gmDetails[k]}`).join('\n')}` : '';
   const ex=useGarmin && Array.isArray(P.extra) && P.extra.length ? `\n[계획 밖 추가 러닝 (가민)]\n${P.extra.slice(-20).map(x=>`${x.date} ${x.km}km ${x.min}분 ${String(x.note||'').replace('⌚ 가민 · ','')}`).join('\n')}` : '';
   return `너는 한국 러닝 크루의 마라톤 코치야. 아래 러너의 정보를 보고 한국어로, 짧고 구체적으로 답해.
 [목표] ${tg.name} / ${tg.date} / ${tg.event} ${tg.dist}km / 오늘 ${ymd(TODAY)} / 목표 기록 ${fmtT(P.goalSec)} (평균 ${fmtP(z.mp)}/km)
@@ -7966,7 +7968,7 @@ function aiPrompt(useGarmin){
 [최근 대회 기록]
 ${recent}
 [주간 계획과 완료 현황]
-${wk}${ex}
+${wk}${ex}${dx}
 다음 JSON 하나로만 답해:
 {"summary":"현재 상태 진단 2~3문장","goal":{"sec":추천 목표 기록 초,"reason":"한 문장"},"risks":["부상·과훈련 위험 최대 3개"],"adjust":["이번 주와 다음 주 계획에서 바꿀 점 최대 4개, 요일과 거리 포함"],"race":"대회 당일 운영 조언 1~2문장"}`;
 }
@@ -8267,6 +8269,11 @@ window.tpApplyGarmin=async function(runs){
   const first=plan.weeks[0]&&plan.weeks[0].mon, last=plan.target.date;
   plan.extra=Array.isArray(plan.extra)?plan.extra:[];
   let n=0;
+  // 가민 상세 요약(1km 구간·전후반·심박 드리프트·심박 구간) → 날짜별 짧은 글로 보관, AI 코칭에 씀 (최근 60개)
+  plan.gmDetails=plan.gmDetails&&typeof plan.gmDetails==='object'?plan.gmDetails:{};
+  Object.keys(byDate).forEach(date=>{ const best=byDate[date].filter(a=>a.detail).sort((a,b)=>b.km-a.km)[0]; if(!best) return;
+    const txt=gmDetailText_(best); if(txt && plan.gmDetails[date]!==txt){ plan.gmDetails[date]=txt; n++; } });
+  { const ks=Object.keys(plan.gmDetails).sort(); ks.slice(0,Math.max(0,ks.length-60)).forEach(k=>delete plan.gmDetails[k]); }
   Object.keys(byDate).forEach(date=>{
     if(first && date<first || date>last) return;
     const list=byDate[date], ids=list.map(a=>a.id).sort().join(','), km=Math.round(list.reduce((t,a)=>t+a.km,0)*10)/10, min=Math.round(list.reduce((t,a)=>t+a.sec,0)/60);
@@ -8326,6 +8333,18 @@ async function sendWeekToGarmin_(wi, btn){
   renderWeeks();
   if(ok.length && !(r.fail||[]).length) toast(`⌚ ${ok.length}개를 보냈어요. 워치를 동기화하면 들어와요`);
   else toast(`⌚ ${ok.length}개 보냄${(r&&r.fail||[]).length?` · ${r.fail.length}개 실패 (${r.fail[0].error})`:''}${r&&r.error?` · ${r.error}`:''}`);
+}
+function gmDetailText_(a){
+  const D=a.detail||{}, P2=sec=>sec>0?`${Math.floor(sec/60)}:${String(Math.round(sec%60)).padStart(2,'0')}`:'-';
+  let sp=Array.isArray(D.splits)?D.splits:[];
+  let unit='1km';
+  if(sp.length>21){ const g=[]; for(let i=0;i<sp.length;i+=5){ const c=sp.slice(i,i+5); g.push([c.reduce((t,x)=>t+x[0],0)/c.length, Math.round(c.reduce((t,x)=>t+x[1],0)/c.length)]); } sp=g; unit='5km 평균'; }
+  const parts=[`${a.km}km`];
+  if(sp.length) parts.push(`구간(${unit}) `+sp.map(x=>`${P2(x[0])}${x[1]?'/'+x[1]:''}`).join(' '));
+  if(D.h1&&D.h2) parts.push(`전반 ${P2(D.h1.pace)}·심박${D.h1.hr}·케이던스${D.h1.cad} → 후반 ${P2(D.h2.pace)}·심박${D.h2.hr}·케이던스${D.h2.cad}`);
+  if(D.drift!=null) parts.push(`심박 드리프트 ${D.drift}%`);
+  if(Array.isArray(D.zones)) parts.push(`심박구간(최고${D.maxHr}) `+D.zones.map((z,i)=>`Z${i+1} ${z}%`).join(' '));
+  return parts.join(' | ').slice(0,700);
 }
 window.tpRenderWeeks=()=>{ if(P && !$('plan').hidden && tab==='week') renderWeeks(); };
 window.tpRenderLog=()=>{ if(P && !$('plan').hidden && tab==='log') renderLog(); };
