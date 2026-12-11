@@ -4678,7 +4678,7 @@ function sgRender_(loading){
       <textarea id="sgText" maxlength="2000" placeholder="앱에 바라는 점, 불편한 점, 고장 난 곳을 편하게 적어 주세요">${esc2(SG_.draft||'')}</textarea>
       <div class="sg-ph" id="sgPh">${SG_.photos.map((x,i)=>`<div class="th"><img src="${x.url}" alt=""><button type="button" data-rm="${i}" aria-label="빼기">✕</button></div>`).join('')}${SG_.photos.length<3?'<button type="button" class="sg-add" id="sgAddPh">＋ 사진<br>(3장까지)</button>':''}</div>
       <input type="file" id="sgFile" accept="image/*" multiple hidden>
-      <div class="sg-acts"><button class="btn pri" type="button" id="sgSend">익명으로 올리기</button></div>
+      <div class="sg-acts"><button class="btn pri" type="button" id="sgSend" ${SG_.busy?'disabled':''}>${SG_.busy?'올리는 중…':'익명으로 올리기'}</button></div>
     </div>
     <div class="sg-filter per-chips">${[['all','전체 '+all.length],['open','접수 '+cnt('open')],['review','검토 중 '+cnt('review')],['done','반영 완료 '+cnt('done')],['mine','내 글 '+cnt('mine')]].map(([k,l])=>`<button type="button" class="chip${SG_.filter===k?' on':''}" data-f="${k}">${l}</button>`).join('')}</div>
     ${loading&&!all.length?'<div class="adm-empty">불러오는 중…</div>':SG_.err&&!all.length?`<div class="adm-empty">${esc2(SG_.err)}</div>`:!list.length?'<div class="adm-empty">아직 글이 없어요</div>':''}
@@ -4708,7 +4708,7 @@ function sgRender_(loading){
     const f=t.closest('[data-f]'); if(f){ SG_.filter=f.dataset.f; sgRender_(); return; }
     const tg=t.closest('[data-tg]'); if(tg){ SG_.open[tg.dataset.tg]=!SG_.open[tg.dataset.tg]; sgRender_(); return; }
     const lo=t.closest('img[data-local]'); if(lo){ const lb=document.createElement('div'); lb.className='sg-lb'; lb.innerHTML='<img alt="">'; lb.onclick=()=>lb.remove(); document.body.appendChild(lb); lb.firstChild.src=lo.src; return; }
-    const rt=t.closest('[data-retry]'); if(rt){ const q=SG_.pending.find(x=>x.tmp===rt.dataset.retry); if(q){ q.fail=false; sgRender_(); sgUpload_(q); } return; }
+    const rt=t.closest('[data-retry]'); if(rt){ const q=SG_.pending.find(x=>x.tmp===rt.dataset.retry); if(q){ q.fail=false; q.finished=false; sgRender_(); sgUpload_(q); } return; }
     const dr=t.closest('[data-drop]'); if(dr){ SG_.pending=SG_.pending.filter(x=>x.tmp!==dr.dataset.drop); sgRender_(); return; }
     const im=t.closest('img[data-full]'); if(im){ const lb=document.createElement('div'); lb.className='sg-lb'; lb.innerHTML='<img alt="">'; lb.onclick=()=>lb.remove(); document.body.appendChild(lb); lb.firstChild.src=im.src; lb.firstChild.src=await sgImg_(im.dataset.full)||im.src; return; }
     if(t.id==='sgSend'){ await sgSend_(); return; }
@@ -4722,11 +4722,18 @@ function sgRender_(loading){
 }
 const blob64_=b=>new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(String(fr.result).split(',')[1]); fr.onerror=rej; fr.readAsDataURL(b); });
 function sgSend_(){
-  const text=(document.getElementById('sgText').value||'').trim(); if(!text){ toast('내용을 써 주세요'); return; }
+  const text=(document.getElementById('sgText').value||'').trim(); if(!text){ toast('내용을 써 주세요'); return; } if(SG_.busy) return;
   const n=new Date(Date.now()+9*3600e3).toISOString().slice(0,19);
-  const q={tmp:'tmp_'+Date.now().toString(36), at:n, text, photos:SG_.photos, done:[], fail:false};
-  SG_.pending.unshift(q); SG_.draft=''; SG_.photos=[]; SG_.filter='all';
-  sgRender_(); sgUpload_(q);   // 화면엔 바로 보이고, 실제 업로드는 뒤에서 조용히
+  const q={tmp:'tmp_'+Date.now().toString(36), at:n, text, photos:SG_.photos, done:[], fail:false, shown:false};
+  SG_.busy=true; sgRender_();
+  const clearForm=()=>{ SG_.busy=false; SG_.draft=''; SG_.photos=[]; SG_.filter='all'; };
+  const job=sgUpload_(q);
+  // 1초 안에 끝나면 평소처럼 바로 반영, 더 걸리면 화면엔 먼저 보여 주고 나머지는 뒤에서 조용히
+  const timer=setTimeout(()=>{ if(q.finished) return; q.shown=true; SG_.pending.unshift(q); clearForm(); sgRender_(); }, 1000);
+  job.then(ok=>{ if(q.shown) return; clearTimeout(timer); SG_.busy=false;
+    if(ok){ clearForm(); SG_.hl=q.newId||''; sgLoad_(); }
+    else { toast(q.err||'올리지 못했어요'); sgRender_(); }   // 1초 안에 실패하면 쓴 글·사진을 입력칸에 그대로 둠
+  });
 }
 async function sgUpload_(q){
   try{
@@ -4741,11 +4748,14 @@ async function sgUpload_(q){
     }));
     const r=await apiPostBig_('suggestAdd',{user:state.user, text:q.text, photos:q.done}, 60000);
     if(!r||!r.ok) throw new Error((r&&r.error)||'올리지 못했어요');
-    SG_.pending=SG_.pending.filter(x=>x!==q);
-    await sgLoad_();
+    q.newId=r.id; q.finished=true;
+    if(q.shown){ SG_.pending=SG_.pending.filter(x=>x!==q); await sgLoad_(); }
+    return true;
   }catch(e){
-    q.fail=true; q.err=e.message; toast('건의사항을 올리지 못했어요. 글은 남아 있으니 "다시 올리기"를 눌러 주세요');
-    if(document.getElementById('suggestOverlay').classList.contains('show')) sgRender_();
+    q.err=e.message; q.finished=true;
+    if(q.shown){ q.fail=true; toast('건의사항을 올리지 못했어요. 글은 남아 있으니 "다시 올리기"를 눌러 주세요');
+      if(document.getElementById('suggestOverlay').classList.contains('show')) sgRender_(); }
+    return false;
   }
 }
 
