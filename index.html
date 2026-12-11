@@ -1002,6 +1002,8 @@
   .gm-ai{display:flex; gap:8px; align-items:flex-start; margin:10px 0 4px; padding:10px 12px; border-radius:10px; background:#F2FAF5; font-size:12.5px; line-height:1.5; color:#2c3b33;}
   .gm-ai[hidden]{display:none;}
   .gm-ai input{margin-top:3px; width:18px; height:18px; flex:none;}
+  .gm-ex{margin:0 0 10px; padding:8px 10px; border-radius:8px; background:#EAF4EE; color:#24563b; font-size:12.5px; line-height:1.5;}
+  .gm-ex.off{background:#FFF6E5; color:#7a5a12;}
   .gm-send{display:block; width:calc(100% - 24px); margin:6px 12px 12px; height:40px; border-radius:10px; border:1.5px dashed #2f7a52; background:#F2FAF5; color:#24563b; font-weight:800; font-size:14px; cursor:pointer;}
   .gm-send:disabled{opacity:.6;}
   .ai-refresh svg{width:16px; height:16px;}
@@ -7919,8 +7921,14 @@ $('setAiKeyBtn').onclick=openKeySheet;
 // 내 AI(ChatGPT·Claude·Gemini 앱 등)로 보낼 글: 목표·기록·주간 계획·가민 상세까지 한 번에 복사하거나 공유
 $('aiExport').onclick=()=>{
   const gm=(state.garmin||[]).includes(ME), text=aiPrompt(gm, true);
+  const since=ymd(addD(new Date(TODAY),-28)), nDet=Object.keys(P.gmDetails||{}).filter(k=>k>=since).length;
+  const nRun=P.weeks.reduce((n,w)=>n+w.days.filter(d=>d.garminId).length,0)+((P.extra||[]).length);
+  const gmLine = !gm ? '<div class="gm-ex off">⌚ 가민이 연결돼 있지 않아 가민 기록은 빠져요. 설정 탭에서 연결할 수 있어요.</div>'
+    : nDet ? `<div class="gm-ex">⌚ 가민 상세 ${nDet}회 포함 (최근 4주 · 1km 구간·심박 드리프트·심박 구간)</div>`
+    : `<div class="gm-ex off">⌚ 아직 들어온 가민 상세 기록이 없어요${nRun?` (가민 러닝 ${nRun}회는 요약만 포함)`:''}. 가민을 연결한 뒤 달린 러닝부터 자동으로 들어와 여기에 포함돼요.</div>`;
   sheet(`<div class="sheet-h"><h3>내 AI로 내보내기</h3><button class="x" type="button" id="sX" aria-label="닫기">✕</button></div>
     <p class="sub" style="margin:0 0 10px; line-height:1.6">목표, 기록, 주간 계획${gm?', 가민 러닝 상세':''}를 한 번에 정리했어요. 복사해서 ChatGPT·Claude·Gemini 같은 AI에 붙여 넣거나, 공유로 AI 앱에 바로 보내세요. 보낸 내용은 그 AI 서비스의 정책을 따라요.</p>
+    ${gmLine}
     <textarea class="in" id="aiExTxt" readonly style="width:100%; height:220px; font-size:12px; line-height:1.5">${esc(text)}</textarea>
     <div class="acts" style="margin-top:10px"><button class="btn" type="button" id="aiExCopy">복사</button>${navigator.share?'<button class="btn pri" type="button" id="aiExShare">공유</button>':''}</div>`,()=>{
     $('sX').onclick=closeSheet;
