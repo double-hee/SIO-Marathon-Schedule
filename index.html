@@ -7708,8 +7708,8 @@ function renderSet(){
   const on=(state.garmin||[]).includes(ME), t=window.garminLastSync_&&window.garminLastSync_(), el=$('setGarmin');
   $('setGarminCard').hidden=!(on||state.garminClient);
   el.innerHTML = on
-    ? `<p class="sub" style="margin:0 0 10px">연결됨 · 달린 기록이 훈련 일지와 대회 기록에 자동으로 들어가요${t?` · 마지막 동기화 ${t}`:''}</p>
-       <div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn" type="button" data-gm="sync" id="gmSyncBtn">지금 동기화</button><button class="btn" type="button" data-gm="back">지난 30일 가져오기</button><button class="btn" type="button" data-gm="off">연결 끊기</button></div>`
+    ? `<p class="sub" style="margin:0 0 10px">연결됨 · 연결한 뒤 달린 기록이 훈련 일지와 대회 기록에 자동으로 들어가요${t?` · 마지막 동기화 ${t}`:''}</p>
+       <div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn" type="button" data-gm="sync" id="gmSyncBtn">지금 동기화</button><button class="btn" type="button" data-gm="off">연결 끊기</button></div>`
     : `<p class="sub" style="margin:0 0 10px">연결하면 달린 기록이 훈련 일지·대회 기록에 자동으로 들어가고, 훈련 계획을 워치로 보낼 수 있어요.</p><button class="btn block" type="button" data-gm="connect">가민 연결</button>`;
   el.onclick=gmBarClick_;
   renderAiState();
