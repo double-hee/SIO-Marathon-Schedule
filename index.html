@@ -301,6 +301,10 @@
   .adm-cols div.today{background:#d9472b;}
   .adm-axis{display:flex; justify-content:space-between; font-size:11px; color:#8a8378; margin-top:4px;}
   .adm-empty{color:#8a8378; font-size:13px; padding:8px 0;}
+  .adm-links{display:grid; gap:8px;}
+  .adm-links a{display:block; padding:12px 14px; border-radius:12px; border:1px solid #e6e1d8; background:#fff; text-decoration:none; color:inherit;}
+  .adm-links a b{display:block; font-size:14.5px; color:#2f6fd6;} .adm-links a b::after{content:' ↗';}
+  .adm-links a small{color:#7a7368; font-size:12px;}
   .adm-note{font-size:12px; color:#8a8378; line-height:1.5; margin-top:8px;}
 
   .mm-add input{flex:1; min-width:0; padding:11px 12px; border-radius:9px; border:1.5px solid var(--mist); font-size:15px; font-family:'Pretendard',sans-serif; background:#fff;}
@@ -4660,7 +4664,13 @@ function admRender_(){
       ${byName.length?`<div class="adm-note">${byName.slice(0,30).map(([n,v])=>`${escapeHtml(n)} ${v[0]}회`).join(' · ')}</div>`:''}
       <div class="adm-sec">기능별 사용량</div>
       ${admBars_(byFeat.map(([n,v])=>[n,v[1]]),v=>usd_(v))}
-      <div class="adm-note">요금 기준: Gemini 3.1 Flash-Lite 입력 100만 토큰 $${(A.price.in*1e6).toFixed(2)}, 출력 $${(A.price.out*1e6).toFixed(2)}, 검색 1회 $${A.price.search} (무료 한도가 있으면 실제는 더 적어요). 환율 ${KRW_.toLocaleString()}원. 정확한 청구액은 Google Cloud 결제 화면에서 확인하세요.</div>`;
+      <div class="adm-note">요금 기준: Gemini 3.1 Flash-Lite 입력 100만 토큰 $${(A.price.in*1e6).toFixed(2)}, 출력 $${(A.price.out*1e6).toFixed(2)}, 검색 1회 $${A.price.search} (무료 한도가 있으면 실제는 더 적어요). 환율 ${KRW_.toLocaleString()}원. 정확한 청구액은 아래 화면에서 확인하세요.</div>
+      <div class="adm-sec">실제 비용 확인</div>
+      <div class="adm-links">
+        <a href="https://aistudio.google.com/usage" target="_blank" rel="noopener"><b>AI Studio 사용량</b><small>Gemini API 호출·토큰·비용 (Dashboard › Usage)</small></a>
+        <a href="https://aistudio.google.com/billing" target="_blank" rel="noopener"><b>AI Studio 결제·지출 한도</b><small>선불 잔액, 월 지출 한도(Spend cap) 설정</small></a>
+        <a href="https://console.cloud.google.com/billing" target="_blank" rel="noopener"><b>Google Cloud 결제 보고서</b><small>청구서·월별 비용, 예산 알림</small></a>
+      </div>`;
   }
   b.onclick=e=>{ const a=e.target.closest('[data-adm]'); if(!a) return; const v=a.dataset.adm;
     if(v==='members'){ close_('adminOverlay'); openMemberMgr_(); return; }
