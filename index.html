@@ -4714,7 +4714,7 @@ async function sgSend_(){
   SG_.busy=true; sgRender_();
   try{
     const photos=[];
-    for(const x of SG_.photos){ const r=await apiPost('suggestPhoto',{user:state.user, image:await blob64_(x.big), thumb:await blob64_(x.th)}); if(r&&r.ok) photos.push(r.photo); else throw new Error((r&&r.error)||'사진을 올리지 못했어요'); }
+    for(const x of SG_.photos){ const r=await apiPostBig_('suggestPhoto',{user:state.user, image:await blob64_(x.big), thumb:await blob64_(x.th)}, 90000); if(r&&r.ok) photos.push(r.photo); else throw new Error('사진 '+(photos.length+1)+'장째를 올리지 못했어요: '+((r&&r.error)||'다시 시도해 주세요')); }
     const r=await apiPost('suggestAdd',{user:state.user, text, photos});
     if(!r||!r.ok) throw new Error((r&&r.error)||'올리지 못했어요');
     SG_.draft=''; SG_.photos=[]; SG_.filter='all'; SG_.hl=r.id; toast('익명으로 올렸어요. 고마워요!');
