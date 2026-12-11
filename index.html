@@ -7855,9 +7855,12 @@ function renderGmBar_(which){
   if(!on){ b.innerHTML=`<span>⌚ 가민을 연결하면 달린 기록이 훈련 일지·대회 기록에 자동으로 들어가고, 훈련 계획을 워치로 보낼 수 있어요</span><button type="button" class="btn" data-gm="connect">가민 연결</button>`; }
   else if(which==='week'){ b.innerHTML=`<span>⌚ 가민 연결됨 · 주차를 펼쳐 <b>워치로 보내기</b>를 누르면 그 주 훈련이 가민 캘린더와 워치에 들어가요</span>`; }
   else { const t=window.garminLastSync_&&window.garminLastSync_();
-    b.innerHTML=`<span>⌚ 가민 연결됨 · 달린 기록이 훈련 일지에 자동으로 들어가요${t?` · 마지막 동기화 ${t}`:''}</span><span class="gm-acts"><button type="button" class="btn" id="gmSyncBtn" data-gm="sync">지금 동기화</button><button type="button" class="gm-x" data-gm="off">연결 끊기</button></span>`; }
+    b.innerHTML=`<span>⌚ 가민 연결됨 · 달린 기록이 훈련 일지에 자동으로 들어가요${t?` · 마지막 동기화 ${t}`:''}</span><span class="gm-acts"><button type="button" class="btn" id="gmSyncBtn" data-gm="sync">지금 동기화</button><button type="button" class="gm-x" data-gm="back">지난 30일 가져오기</button><button type="button" class="gm-x" data-gm="off">연결 끊기</button></span>`; }
   b.onclick=e=>{ const g=e.target.closest('[data-gm]'); if(!g) return;
-    if(g.dataset.gm==='connect') window.garminConnectStart_(); else if(g.dataset.gm==='sync') window.garminSync_(true); else if(g.dataset.gm==='off') window.garminDisconnect_(); };
+    if(g.dataset.gm==='connect') window.garminConnectStart_(); else if(g.dataset.gm==='sync') window.garminSync_(true); else if(g.dataset.gm==='off') window.garminDisconnect_();
+    else if(g.dataset.gm==='back'){ g.disabled=true; apiPost('garminBackfill',{name:state.user, days:30}).then(r=>{ g.disabled=false;
+      if(r&&r.ok){ toast('⌚ 가민에 지난 30일 기록을 요청했어요. 몇 분 뒤 [지금 동기화]를 눌러 주세요'); try{ localStorage.removeItem('sio-garmin-last'); }catch(e){} }
+      else alert(r&&r.error||'요청하지 못했어요'); }); } };
 }
 function renderLog(){
   let plan=0, act=0, ses=0, done=0, min=0, minKm=0; const rows=[], bars=[];
