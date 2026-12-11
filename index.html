@@ -8258,12 +8258,12 @@ window.tpApplyGarmin=async function(runs){
 function gmSendable_(d){ return !!d && !['rest','none','race'].includes(d.type) && (+d.km||0)>0; }
 function gmWorkout_(d){
   const z=zones(), spd=p=>[+(1000/(p+10)).toFixed(3), +(1000/Math.max(120,p-10)).toFixed(3)];
-  let order=0; const st=(intensity, meters, pace, desc)=>{ const o={type:'WorkoutStep', stepOrder:++order, intensity, description:desc||'', durationType:meters?'DISTANCE':'OPEN', durationValue:meters?Math.round(meters):null, targetType:pace?'PACE':'OPEN'}; if(pace){ const [lo,hi]=spd(pace); o.targetValueLow=lo; o.targetValueHigh=hi; } return o; };
+  let order=0; const st=(intensity, meters, pace, desc)=>{ const o={type:'WorkoutStep', stepOrder:++order, intensity, description:String(desc||'').slice(0,500), durationType:meters?'DISTANCE':'OPEN', durationValue:meters?Math.round(meters):null, durationValueType:meters?'METER':null, targetType:pace?'PACE':'OPEN'}; if(pace){ const [lo,hi]=spd(pace); o.targetValueLow=lo; o.targetValueHigh=hi; } return o; };
   const km=+d.km||0, t=String(d.title||''), steps=[]; let m;
   if((m=t.match(/인터벌\s*1km\s*×\s*(\d+)/))){
     const n=+m[1], rest=Math.max(0,km-n), wu=Math.max(1,Math.round(rest*0.6*2)/2), cd=Math.max(1,rest-wu);
     steps.push(st('WARMUP', wu*1000, z.easy, '워밍업 조깅'));
-    const rep={type:'WorkoutRepeatStep', stepOrder:++order, repeatType:'REPEAT_UNTIL_STEPS_CMPLT', repeatValue:n, intensity:'INTERVAL', steps:[]};
+    const rep={type:'WorkoutRepeatStep', stepOrder:++order, repeatType:'REPEAT_UNTIL_STEPS_CMPLT', repeatValue:n, skipLastRestStep:false, steps:[]};
     rep.steps.push(st('INTERVAL', 1000, z.interval, '1km 빠르게'));
     rep.steps.push({type:'WorkoutStep', stepOrder:++order, intensity:'RECOVERY', description:'90초~2분 천천히', durationType:'TIME', durationValue:90, targetType:'OPEN'});
     steps.push(rep); steps.push(st('COOLDOWN', cd*1000, z.easy+15, '쿨다운'));
@@ -8277,8 +8277,9 @@ function gmWorkout_(d){
   }else{
     steps.push(st('ACTIVE', km*1000, /셰이크아웃/.test(t)?z.easy+10:z.easy, d.desc||'편한 속도'));
   }
-  return { workoutName:('SIO '+t).slice(0,60), description:String(d.desc||'').slice(0,500), sport:'RUNNING', workoutProvider:'SIO', workoutSourceId:'SIO', isSessionTransitionEnabled:false,
-    estimatedDistanceInMeters:Math.round(km*1000), segments:[{segmentOrder:1, sport:'RUNNING', steps}] };
+  // Training API V2 2.0: 한 종목 워크아웃(단계 100개까지), 페이스 목표는 PACE(m/s) 범위
+  return { workoutName:('SIO '+t).slice(0,60), description:String(d.desc||'').slice(0,1000), sport:'RUNNING', workoutProvider:'SIO', workoutSourceId:'SIO', isSessionTransitionEnabled:false,
+    poolLength:null, poolLengthUnit:null, segments:[{segmentOrder:1, sport:'RUNNING', poolLength:null, poolLengthUnit:null, steps}] };
 }
 window.gmWorkout_=gmWorkout_;
 async function sendWeekToGarmin_(wi, btn){
