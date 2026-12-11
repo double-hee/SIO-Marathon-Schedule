@@ -4427,7 +4427,7 @@ window.garminConnectStart_=garminConnectStart_;
 function garminHandleReturn_(){
   const q=new URLSearchParams(location.search); if(!q.get('state') || !(q.get('code')||q.get('error'))) return false;
   let pk=null; try{ pk=JSON.parse(localStorage.getItem(GM_PKCE_)||'null'); }catch(e){}
-  if(!pk || pk.state!==q.get('state')) return false;
+  if(!pk || pk.state!==q.get('state')){ history.replaceState(null,'',gmRedirect_()+location.hash); toast('가민 연결 정보를 찾지 못했어요. 앱(또는 같은 브라우저)에서 가민 연결을 다시 눌러 주세요'); return true; }
   history.replaceState(null,'',gmRedirect_()+location.hash);
   try{ localStorage.removeItem(GM_PKCE_); }catch(e){}
   if(q.get('error') || !q.get('code')){ toast('가민 연결을 취소했어요'); return true; }
@@ -4437,7 +4437,7 @@ function garminHandleReturn_(){
     if(r&&r.ok){ state.garmin=r.garmin||[...(state.garmin||[]),state.user]; if(!state.garmin.includes(state.user)) state.garmin.push(state.user);
       try{ localStorage.setItem('sio-garmin-linkstate', JSON.stringify({user:state.user, on:true, at:Date.now()})); }catch(e){}
       saveCachedData(); toast('⌚ 가민을 연결했어요. 이제부터 달린 기록이 자동으로 들어와요'); if(window.tpRenderLog) window.tpRenderLog(); if(window.tpRenderWeeks) window.tpRenderWeeks(); }
-    else toast('가민 연결 실패'+(r&&r.error?` · ${r.error}`:''));
+    else alert('가민 연결 실패'+(r&&r.error?`\n${r.error}`:''));
   });
   return true;
 }
