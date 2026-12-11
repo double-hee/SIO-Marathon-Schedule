@@ -7810,7 +7810,7 @@ function renderWeeks(){
       ${open?`<div class="daylist">${w.days.filter(d=>d.type!=='none').map((d,_)=>{ const di=w.days.indexOf(d), dt=new Date(d.date);
         return `<div class="day ${d.type}${d.done?' done':''}${d.date===t?' today':''}"><div class="dt"><b>${DOW[dow0(dt)]}</b>${mdd(dt)}</div><div style="min-width:0"><div class="tt">${d.type!=='rest'?`<span class="tag ${d.type}">${{easy:'조깅',point:'포인트',long:'롱런',race:'대회'}[d.type]}</span>`:''}${esc(d.title)}</div><div class="ds">${esc(withKmh(d.desc))}${d.done&&d.actKm?` · <b style="color:var(--green)">${d.actKm}km${d.actMin?` ${d.actMin}분`:''}</b>`:''}</div></div>
           <div class="dact">${d.type!=='rest'?`<button type="button" class="ck${d.done?' on':''}" data-w="${wi}" data-d="${di}" aria-label="완료 표시">✓</button>`:''}${d.type!=='race'?`<button type="button" class="ed" data-w="${wi}" data-d="${di}" aria-label="고치기">✎</button>`:''}</div></div>`; }).join('')}
-        ${gmOn && w.days.some(d=>d.date>=t && gmSendable_(d)) ? `<button type="button" class="gm-send" data-gw="${wi}">⌚ 이 주 훈련 워치로 보내기${w.days.some(d=>d.gmSent)?' · 보냄':''}</button>`:''}</div>`:''}</div>`; }).join('');
+        ${gmOn && w.days.some(d=>d.date>=t && gmSendable_(d) && !d.done) ? `<button type="button" class="gm-send" data-gw="${wi}">⌚ 이 주 훈련 워치로 보내기${w.days.some(d=>d.gmSent)?' · 보냄':''}</button>`:''}</div>`:''}</div>`; }).join('');
 }
 $('weeks').onclick=e=>{
   if(e.target.closest('#pastTg')){ showPast=!showPast; renderWeeks(); return; }
@@ -8347,7 +8347,7 @@ function gmWorkout_(d){
 }
 window.gmWorkout_=gmWorkout_;
 async function sendWeekToGarmin_(wi, btn){
-  const t=ymd(TODAY), all=P.weeks[wi].days.filter(d=>d.date>=t && gmSendable_(d));
+  const t=ymd(TODAY), all=P.weeks[wi].days.filter(d=>d.date>=t && gmSendable_(d) && !d.done);   // 이미 한 날(완료)은 보내지도, 가민에서 지우지도 않음
   if(!all.length){ toast('보낼 훈련이 없어요'); return; }
   // 이미 같은 내용으로 보낸 날은 빼고, 새로 생겼거나 바뀐 날만 보냄 (가민 캘린더 중복 방지)
   const items=all.map(d=>{ const w=gmWorkout_(d); return {d, w, h:strHash_(d.date+JSON.stringify(w))}; });
