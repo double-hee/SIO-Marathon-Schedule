@@ -7838,17 +7838,41 @@ function parseDur_(v){ const t=String(v||'').trim(); if(!t) return 0; const part
   if(parts.length===1) return parts[0]*60;   // 숫자 두 자리 이하만 치면 '분'
   if(parts.length===2) return parts[0]*60+parts[1]; return parts[0]*3600+parts[1]*60+parts[2]; }
 function bindDurInput_(el){ el.addEventListener('input',()=>{ const end=el.selectionStart===el.value.length; el.value=durDigitsFmt_(el.value); if(end) el.setSelectionRange(el.value.length, el.value.length); }); }
+// 시·분·초 세 칸: 칸이 차면(시 1자리, 분·초 2자리) 다음 칸으로, 빈 칸에서 지우면 이전 칸으로
+function hmsInputs_(pre, sec){ sec=Math.round(+sec||0); const h=Math.floor(sec/3600), m=Math.floor(sec%3600/60), x=sec%60, p=n=>String(n).padStart(2,'0');
+  const f=(id,v,max,lab)=>`<input class="in hms" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" id="${pre}${id}" data-max="${max}" maxlength="${max}" aria-label="${lab}" value="${sec?v:''}" placeholder="${max===1?'0':'00'}">`;
+  return `<div class="time3">${f('H',h,1,'시')}<span>:</span>${f('M',p(m),2,'분')}<span>:</span>${f('S',p(x),2,'초')}</div>`; }
+function bindHms_(pre){
+  const els=['H','M','S'].map(k=>$(pre+k));
+  els.forEach((el,i)=>{
+    const max=+el.dataset.max, next=els[i+1], prev=els[i-1];
+    el.addEventListener('focus',()=>{ el.dataset.fresh='1'; });
+    el.addEventListener('beforeinput',e=>{
+      if(e.inputType==='deleteContentBackward' && !el.value && prev){ e.preventDefault(); prev.focus(); const L=prev.value.length; prev.setSelectionRange(L,L); return; }
+      if(e.inputType==='insertText' && el.dataset.fresh==='1' && el.value.length>=max){ el.value=''; }   // 꽉 찬 칸에 들어와 새로 치면 덮어씀
+      el.dataset.fresh='';
+    });
+    el.addEventListener('keydown',e=>{ if(e.key==='Backspace' && !el.value && prev){ e.preventDefault(); prev.focus(); const L=prev.value.length; prev.setSelectionRange(L,L); } });
+    el.addEventListener('input',()=>{
+      let v=el.value.replace(/\D/g,''); if(v.length>max) v=v.slice(-max); el.value=v;
+      if(i>0 && v.length===2 && +v>59) el.value='59';
+      if(v.length>=max && next){ next.focus(); next.dataset.fresh='1'; }
+    });
+  });
+}
+function readHms_(pre){ const g=k=>parseInt($(pre+k).value,10)||0; return g('H')*3600+Math.min(59,g('M'))*60+Math.min(59,g('S')); }
 function openDone(wi,di){ const d=P.weeks[wi].days[di], z=zones(), estMin=Math.round(d.km*(d.type==='easy'||d.type==='long'?z.easy:z.mp)/60);
   // 이미 완료한 날이면 입력해 둔 실제 거리·시간·메모를 그대로 보여줌
-  const km = d.done ? (d.actKm ?? d.km) : d.km, mn = d.done ? fmtDur_(durSec_(d)) : fmtDur_(estMin*60);
+  const km = d.done ? (d.actKm ?? d.km) : d.km, mn = d.done ? durSec_(d) : estMin*60;
   sheet(`<h3>${DOW[dow0(new Date(d.date))]}요일 ${esc(d.title)} ${d.done?'기록':'완료'}</h3>
     ${d.desc?`<div class="sub" style="margin:-4px 0 10px; white-space:pre-line">${esc(withKmh(d.desc))}</div>`:''}
-    <div class="row2"><div class="field"><label class="lb" for="dKm">실제 거리 (km)</label><input class="in" type="number" step="0.1" id="dKm" value="${km||''}"></div><div class="field"><label class="lb" for="dMin">걸린 시간 (분:초)</label><input class="in mono" type="text" inputmode="numeric" id="dMin" placeholder="예: 4532 → 45:32" value="${mn||''}"></div></div>
+    <div><div class="field"><label class="lb" for="dKm">실제 거리 (km)</label><input class="in" type="number" step="0.1" id="dKm" value="${km||''}"></div></div>
+    <div class="field"><label class="lb" for="dH">걸린 시간 (시 : 분 : 초)</label>${hmsInputs_('d', mn)}</div>
     <div class="field"><label class="lb" for="dNote">메모</label><input class="in" id="dNote" placeholder="컨디션, 날씨 등" value="${esc(d.note||'')}"></div>
     <div class="acts">${d.done?'<button class="btn" type="button" id="sUndo" style="margin-right:auto;color:var(--clay)">완료 취소</button>':''}<button class="btn" type="button" id="sCancel">닫기</button><button class="btn pri" type="button" id="sOk">${d.done?'저장':'완료'}</button></div>`,()=>{
-    $('sCancel').onclick=closeSheet; bindDurInput_($('dMin'));
+    $('sCancel').onclick=closeSheet; bindHms_('d');
     const u=$('sUndo'); if(u) u.onclick=()=>{ d.done=false; save(); closeSheet(); renderWeeks(); toast('완료를 취소했어요 · 입력한 기록은 남겨 둘게요'); };
-    $('sOk').onclick=()=>{ d.done=true; d.actKm=parseFloat($('dKm').value)||d.km; d.actSec=parseDur_($('dMin').value); d.actMin=Math.round(d.actSec/60); d.note=$('dNote').value.trim(); save(); closeSheet(); renderWeeks(); }; }); }
+    $('sOk').onclick=()=>{ d.done=true; d.actKm=parseFloat($('dKm').value)||d.km; d.actSec=readHms_('d'); d.actMin=Math.round(d.actSec/60); d.note=$('dNote').value.trim(); save(); closeSheet(); renderWeeks(); }; }); }
 function openEdit(wi,di){ const w=P.weeks[wi], d=w.days[di];
   sheet(`<h3>${w.no}주차 ${DOW[di]}요일 고치기</h3>
     <div class="row2"><div class="field"><label class="lb" for="eType">종류</label><select class="in" id="eType">${[['rest','휴식'],['easy','조깅'],['point','포인트 훈련'],['long','롱런']].map(([v,l])=>`<option value="${v}" ${d.type===v?'selected':''}>${l}</option>`).join('')}</select></div><div class="field"><label class="lb" for="eKm">거리 (km)</label><input class="in" type="number" step="0.5" id="eKm" value="${d.km}"></div></div>
