@@ -7910,9 +7910,10 @@ function adminLeft(){ return ADMIN_LEFT; }
 async function tpLoadQuota(){ const r=await apiPost('aiQuota',{name:ME}); if(r&&r.ok){ ADMIN_LEFT=r.left; if(!$('t-goal').hidden) renderAiState(); } }
 function renderAiState(){ const k=gemKey(), left=adminLeft();
   { const row=$('gmAiRow'), on=(state.garmin||[]).includes(ME); if(row){ row.hidden=!on; $('gmAiOn').checked=!!(P&&P.gmAi&&P.gmAi.on); $('gmAiAsk').textContent=P&&P.gmAi?'':'· 처음 분석할 때 물어봐요'; } }
-  $('aiState').textContent = k ? `내 키 ··${k.slice(-4)}` : `관리자 키 · 오늘 ${left}회 남음`;
+  const unl=left>=999;
+  $('aiState').textContent = k ? `내 키 ··${k.slice(-4)}` : unl ? '관리자 키 · 관리자 제한 없음' : `관리자 키 · 오늘 ${left}회 남음`;
   $('aiRun').disabled=false; $('aiRun').textContent = k||left ? 'AI 분석 받기' : '오늘 관리자 키 다 씀 · 내 키 넣기';
-  const q=$('aiQuota'); if(q) q.innerHTML = k ? '내 제미나이 키로 분석해요. 횟수 제한은 구글 무료 한도만큼이에요.' : `내 키가 없어서 <b>관리자 키</b>로 분석해요. 크루 전체가 나눠 쓰는 키라 <b>한 사람당 하루 ${ADMIN_DAILY}번</b>까지예요. 더 쓰려면 <b>키 설정</b>에서 내 키를 넣어 주세요.`; }
+  const q=$('aiQuota'); if(q) q.innerHTML = k ? '내 제미나이 키로 분석해요. 횟수 제한은 구글 무료 한도만큼이에요.' : (unl ? '<b>관리자 키</b>로 분석해요. 관리자는 횟수 제한이 없어요.' : `내 키가 없어서 <b>관리자 키</b>로 분석해요. 크루 전체가 나눠 쓰는 키라 <b>한 사람당 하루 ${ADMIN_DAILY}번</b>까지예요. 더 쓰려면 <b>설정 → AI 키 설정</b>에서 내 키를 넣어 주세요.`); }
 $('setAiKeyBtn').onclick=openKeySheet;
 $('gmAiOn').onchange=e=>{ P.gmAi={on:e.target.checked, at:new Date().toISOString()}; save(); toast(e.target.checked?'가민 기록을 AI 코칭에 함께 쓰기로 했어요 (관리자 키로 분석할 때만)':'이제 가민 기록은 AI로 보내지 않아요'); };
 function openKeySheet(){ const k=gemKey(), m=gemModel();
