@@ -999,6 +999,9 @@
   .gm-bar .btn{flex:none; height:32px; padding:0 12px; font-size:13px;}
   .gm-bar .gm-acts{display:flex; flex-direction:column; align-items:flex-end; gap:4px; flex:none;}
   .gm-bar .gm-x{border:0; background:none; color:#6b7a70; font-size:12px; text-decoration:underline; cursor:pointer; padding:0;}
+  .gm-ai{display:flex; gap:8px; align-items:flex-start; margin:10px 0 4px; padding:10px 12px; border-radius:10px; background:#F2FAF5; font-size:12.5px; line-height:1.5; color:#2c3b33;}
+  .gm-ai[hidden]{display:none;}
+  .gm-ai input{margin-top:3px; width:18px; height:18px; flex:none;}
   .gm-send{display:block; width:calc(100% - 24px); margin:6px 12px 12px; height:40px; border-radius:10px; border:1.5px dashed #2f7a52; background:#F2FAF5; color:#24563b; font-weight:800; font-size:14px; cursor:pointer;}
   .gm-send:disabled{opacity:.6;}
   .ai-refresh svg{width:16px; height:16px;}
@@ -1267,6 +1270,7 @@
           <button class="btn dark" type="button" id="aiRun" style="flex:1">AI 분석 받기</button>
           <button class="btn" type="button" id="aiKeyBtn">키 설정</button>
         </div>
+        <label class="gm-ai" id="gmAiRow" hidden><input type="checkbox" id="gmAiOn"><span><b>⌚ 가민 기록도 AI 코칭에 쓰기 (동의)</b><br>가민에서 받은 거리·시간·평균 심박·케이던스를 <b>크루 관리자 키(유료 등급 Gemini)</b>로 보낼 때만 함께 보내요. AI 학습에는 쓰이지 않고, 체크를 풀면 바로 멈춰요. 내 키로 분석할 때는 보내지 않아요. <a href="privacy.html#ai" target="_blank" rel="noopener">자세히</a></span></label>
         <div class="ai-quota" id="aiQuota"></div>
         <div id="aiOut"></div>
       </div>
@@ -7873,10 +7877,12 @@ let ADMIN_LEFT=ADMIN_DAILY;   // 서버(Code.gs)가 이름·날짜별로 센 남
 function adminLeft(){ return ADMIN_LEFT; }
 async function tpLoadQuota(){ const r=await apiPost('aiQuota',{name:ME}); if(r&&r.ok){ ADMIN_LEFT=r.left; if(!$('t-goal').hidden) renderAiState(); } }
 function renderAiState(){ const k=gemKey(), left=adminLeft();
+  { const row=$('gmAiRow'), on=(state.garmin||[]).includes(ME); if(row){ row.hidden=!on; $('gmAiOn').checked=!!(P&&P.gmAi&&P.gmAi.on); } }
   $('aiState').textContent = k ? `내 키 ··${k.slice(-4)}` : `관리자 키 · 오늘 ${left}회 남음`;
   $('aiRun').disabled=false; $('aiRun').textContent = k||left ? 'AI 분석 받기' : '오늘 관리자 키 다 씀 · 내 키 넣기';
   const q=$('aiQuota'); if(q) q.innerHTML = k ? '내 제미나이 키로 분석해요. 횟수 제한은 구글 무료 한도만큼이에요.' : `내 키가 없어서 <b>관리자 키</b>로 분석해요. 크루 전체가 나눠 쓰는 키라 <b>한 사람당 하루 ${ADMIN_DAILY}번</b>까지예요. 더 쓰려면 <b>키 설정</b>에서 내 키를 넣어 주세요.`; }
 $('aiKeyBtn').onclick=openKeySheet;
+$('gmAiOn').onchange=e=>{ P.gmAi={on:e.target.checked, at:new Date().toISOString()}; save(); toast(e.target.checked?'가민 기록을 AI 코칭에 함께 쓰기로 했어요 (관리자 키로 분석할 때만)':'이제 가민 기록은 AI로 보내지 않아요'); };
 function openKeySheet(){ const k=gemKey(), m=gemModel();
   sheet(`<div class="sheet-h"><h3>제미나이 AI 연결</h3><button class="x" type="button" id="sX" aria-label="닫기">✕</button></div>
     <div class="key-box"><h4>관리자 키 (기본)</h4><div class="sub">아무 설정 없이 쓸 수 있어요. 크루 전체가 나눠 쓰는 무료 키라 <b>한 사람당 하루 ${ADMIN_DAILY}번</b>까지만 돼요. 오늘 남은 횟수: <b>${adminLeft()}번</b> (자정에 다시 채워져요)</div></div>
@@ -7913,11 +7919,13 @@ async function gemini(prompt, key, model, json=true, retried=false){
   const text=(((body.candidates||[])[0]||{}).content||{}).parts?.map(p=>p.text||'').join('')||'';
   return json?JSON.parse(text.replace(/^```json|```$/g,'').trim()):text;
 }
-// 가민에서 온 기록(거리·시간)은 AI로 보내지 않음 (가민 약관): 완료 여부만 보냄
-function aiPrompt(){
+// 가민 기록은 회원이 동의(P.gmAi.on)하고 '관리자 키(유료 등급, 학습에 안 쓰임)'로 보낼 때만 AI에 넣음. 아니면 완료 여부만
+window.tpAiPrompt_=(g)=>aiPrompt(g);
+function aiPrompt(useGarmin){
   const tg=P.target, z=zones(), recs=REC_KINDS.map(x=>({lab:x.lab,...P.recs[x.k]})).filter(r=>r.sec);
   const recent=MY_RECORDS.slice(0,10).map(r=>`${r.date} ${r.raceName} ${r.event} ${r.result}`).join('\n');
-  const wk=P.weeks.map(w=>`${w.no}주(${w.mon}~, ${w.phase}): `+w.days.filter(d=>d.type!=='none').map(d=>`${DOW[dow0(new Date(d.date))]} ${d.type==='rest'?'휴식':d.title}${d.done?(d.garminId?' [완료]':` [완료 ${d.actKm}km${d.actMin?' '+d.actMin+'분':''}]`):''}`).join(', ')).join('\n');
+  const wk=P.weeks.map(w=>`${w.no}주(${w.mon}~, ${w.phase}): `+w.days.filter(d=>d.type!=='none').map(d=>`${DOW[dow0(new Date(d.date))]} ${d.type==='rest'?'휴식':d.title}${d.done?(d.garminId&&!useGarmin?' [완료]':` [완료 ${d.actKm}km${d.actMin?' '+d.actMin+'분':''}${d.garminId&&d.note?' '+String(d.note).replace('⌚ 가민 · ',''):''}]`):''}`).join(', ')).join('\n');
+  const ex=useGarmin && Array.isArray(P.extra) && P.extra.length ? `\n[계획 밖 추가 러닝 (가민)]\n${P.extra.slice(-20).map(x=>`${x.date} ${x.km}km ${x.min}분 ${String(x.note||'').replace('⌚ 가민 · ','')}`).join('\n')}` : '';
   return `너는 한국 러닝 크루의 마라톤 코치야. 아래 러너의 정보를 보고 한국어로, 짧고 구체적으로 답해.
 [목표] ${tg.name} / ${tg.date} / ${tg.event} ${tg.dist}km / 오늘 ${ymd(TODAY)} / 목표 기록 ${fmtT(P.goalSec)} (평균 ${fmtP(z.mp)}/km)
 [한 달 평균 거리] ${P.monthlyKm}km
@@ -7925,7 +7933,7 @@ function aiPrompt(){
 [최근 대회 기록]
 ${recent}
 [주간 계획과 완료 현황]
-${wk}
+${wk}${ex}
 다음 JSON 하나로만 답해:
 {"summary":"현재 상태 진단 2~3문장","goal":{"sec":추천 목표 기록 초,"reason":"한 문장"},"risks":["부상·과훈련 위험 최대 3개"],"adjust":["이번 주와 다음 주 계획에서 바꿀 점 최대 4개, 요일과 거리 포함"],"race":"대회 당일 운영 조언 1~2문장"}`;
 }
@@ -7950,7 +7958,7 @@ $('aiRun').onclick=async()=>{
   if(!key && adminLeft()<=0){ openKeySheet(); return; }
   $('aiRun').disabled=true; $('aiRun').textContent='분석하는 중…'; $('aiOut').innerHTML='';
   try{
-    if(!key){ const r=await adminGemini(aiPrompt()); P.ai={at:new Date().toISOString(), model:'관리자 키', result:r.result, admin:true}; save(); renderAiOut(); return; }
+    if(!key){ const r=await adminGemini(aiPrompt(!!(P.gmAi&&P.gmAi.on) && (state.garmin||[]).includes(ME))); P.ai={at:new Date().toISOString(), model:'관리자 키', result:r.result, admin:true}; save(); renderAiOut(); return; }
     const result=await gemini(aiPrompt(), key, model); P.ai={at:new Date().toISOString(), model, result}; save(); renderAiOut(); }
   catch(e){ $('aiOut').innerHTML=`<div class="ai-err">${esc(e.message)}</div>`; }
   finally{ renderAiState(); }
