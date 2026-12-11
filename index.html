@@ -1004,6 +1004,18 @@
   .gm-ai input{margin-top:3px; width:18px; height:18px; flex:none;}
   .gm-ex{margin:0 0 10px; padding:8px 10px; border-radius:8px; background:#EAF4EE; color:#24563b; font-size:12.5px; line-height:1.5;}
   .gm-ex.off{background:#FFF6E5; color:#7a5a12;}
+  .race-day{margin-top:14px; border-radius:14px; background:#fff; border:1px solid var(--line,#e6e1d8);}
+  .race-day>summary{list-style:none; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:8px; padding:14px 16px; font-weight:800; font-size:15px;}
+  .race-day>summary::-webkit-details-marker{display:none}
+  .race-day>summary::after{content:'▾'; color:var(--faint,#9a9388); transition:transform .2s;}
+  .race-day[open]>summary::after{transform:rotate(180deg);}
+  .race-day>summary .hint{font-weight:500; margin-left:auto;}
+  .race-day>.card{margin:0 10px 10px; box-shadow:none; border:1px solid var(--line,#eee);}
+  .ai-k .sub{margin:0 0 10px;}
+  .ai-res:empty{display:none}
+  .ai-res{margin-top:10px;}
+  .ai-lv{display:inline-block; padding:2px 10px; border-radius:999px; font-size:12.5px; font-weight:800; background:#EAF4EE; color:#24563b; margin-right:6px;}
+  .ai-lv.warn{background:#FFF1E0; color:#8a4b00;} .ai-lv.bad{background:#FDE8E6; color:#a3271b;}
   .per-chips{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;}
   .per-chips .chip{height:32px; padding:0 12px; border-radius:999px; border:1px solid #d9d3c8; background:#fff; font-size:13px; font-weight:700; color:#4a453e; cursor:pointer;}
   .per-chips .chip.on{background:var(--navy,#1d2a44); color:#fff; border-color:transparent;}
@@ -1254,8 +1266,8 @@
     <div class="chips" id="pTabs">
       <button class="chip on" type="button" data-t="goal">목표</button>
       <button class="chip" type="button" data-t="week">주간 계획</button>
-      <button class="chip" type="button" data-t="race">대회 당일</button>
       <button class="chip" type="button" data-t="log">훈련 일지</button>
+      <button class="chip" type="button" data-t="ai">AI 코칭</button>
       <button class="chip" type="button" data-t="set">설정</button>
     </div>
 
@@ -1267,16 +1279,6 @@
         <label class="lb">목표 기록 직접 조정 (시 : 분 : 초)</label>
         <div class="time3" id="goalIn"><input class="in" type="number" id="gH" min="0" max="9" aria-label="시"><span>:</span><input class="in" type="number" id="gM" min="0" max="59" aria-label="분"><span>:</span><input class="in" type="number" id="gS" min="0" max="59" aria-label="초"></div>
         <div class="zones" id="zones"></div>
-      </div>
-      <div class="card ai" id="aiCard">
-        <div class="card-h"><h3>제미나이 AI 코칭</h3><span class="ai-badge" id="aiState">연결 안 됨</span></div>
-        <p class="sub" style="margin:0 0 10px">내 기록·목표·주간 계획을 내 제미나이에 보내 진단과 조정 의견을 받아요. 결과는 참고용이고, 계획은 내가 고른 대로 유지돼요.</p>
-        <div style="display:flex; gap:8px">
-          <button class="btn dark" type="button" id="aiRun" style="flex:1">AI 분석 받기</button>
-          <button class="btn" type="button" id="aiExport">내 AI로 내보내기</button>
-        </div>
-        <div class="ai-quota" id="aiQuota"></div>
-        <div id="aiOut"></div>
       </div>
       <div class="card">
         <div class="card-h"><h3>주간 훈련 배치</h3><button class="btn sm" type="button" id="resetRec">추천으로 되돌리기</button></div>
@@ -1298,9 +1300,8 @@
         <button class="info-btn" type="button" data-guide="period" style="margin-left:auto"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.2v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="4.9" r=".95" fill="currentColor"/></svg>계산 기준</button>
       </div>
       <div id="weeks"></div>
-    </section>
-
-    <section id="t-race" hidden>
+      <details class="race-day" id="raceDay">
+        <summary><span>🏁 대회 당일 준비</span><span class="hint" id="raceDayHint">구간 통과 시간 · 3일 전부터 · 준비물</span></summary>
       <div class="card">
         <div class="card-h"><h3>구간별 목표 통과 시간</h3><button class="info-btn" type="button" data-guide="race"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.2v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="4.9" r=".95" fill="currentColor"/></svg>계산 기준</button></div><div class="hint" id="raceSum" style="margin:-4px 0 8px"></div>
         <div style="overflow-x:auto"><table class="sp"><thead><tr><th>구간</th><th>페이스</th><th>누적</th><th>운영·보급</th></tr></thead><tbody id="splits"></tbody></table></div>
@@ -1314,7 +1315,43 @@
         <div id="checklist"></div>
         <div class="cl-add"><input class="in" id="clNew" placeholder="준비물 추가"><button class="btn sm" type="button" id="clAdd">추가</button></div>
       </div>
+      </details>
     </section>
+
+    <section id="t-ai" hidden>
+      <div class="card ai">
+        <div class="card-h"><h3>AI 코칭</h3><span class="ai-badge" id="aiState">연결 안 됨</span></div>
+        <p class="sub" style="margin:0 0 8px">내 기록·목표·계획·실시 현황을 AI에 보내 분석을 받아요. 결과는 참고용이고, 반영 버튼을 눌러야 내 계획이 바뀌어요.</p>
+        <div class="ai-quota" id="aiQuota"></div>
+        <button class="btn block" type="button" id="aiExport" style="margin-top:8px">내 AI로 내보내기 (복사·공유)</button>
+      </div>
+      <div class="card ai-k" data-kind="total">
+        <div class="card-h"><h3>종합 분석</h3></div>
+        <p class="sub">목표·계획·실시 현황을 모두 아울러 지금 상태와 해야 할 일을 정리해요.</p>
+        <button class="btn dark block ai-go" type="button" data-ai="total">종합 분석 받기</button>
+        <div class="ai-res" id="aiRes-total"></div>
+      </div>
+      <div class="card ai-k" data-kind="goal">
+        <div class="card-h"><h3>목표 분석</h3></div>
+        <p class="sub">대회 기록과 훈련 실시 현황으로 지금 목표 기록이 적절한지 봐요. 추천 목표로 바로 바꿀 수 있어요.</p>
+        <button class="btn dark block ai-go" type="button" data-ai="goal">목표 분석 받기</button>
+        <div class="ai-res" id="aiRes-goal"></div>
+      </div>
+      <div class="card ai-k" data-kind="plan">
+        <div class="card-h"><h3>계획 분석</h3></div>
+        <p class="sub">대회 기록과 실시 현황으로 목표를 이루기에 지금 계획이 타당한지 봐요. 의견대로 남은 주를 다시 짤 수 있어요.</p>
+        <button class="btn dark block ai-go" type="button" data-ai="plan">계획 분석 받기</button>
+        <div class="ai-res" id="aiRes-plan"></div>
+      </div>
+      <div class="card ai-k" data-kind="exec">
+        <div class="card-h"><h3>실시 분석</h3></div>
+        <p class="sub">가민 상세 기록(구간 페이스·심박 드리프트·심박 구간)으로 현재 상태와 부상·과훈련 위험을 봐요.</p>
+        <div class="per-chips" id="aiExecPer"></div>
+        <button class="btn dark block ai-go" type="button" data-ai="exec">실시 분석 받기</button>
+        <div class="ai-res" id="aiRes-exec"></div>
+      </div>
+    </section>
+
 
     <section id="t-log" hidden>
       <div class="gm-bar" id="gmBar" hidden></div>
@@ -1329,6 +1366,10 @@
         <p class="sub" style="margin:0 0 10px">목표 대회, 종목, 한 달 거리, 기준 기록을 다시 정해 계획을 새로 짜요. 이미 완료한 훈련은 날짜 그대로 남아요.</p>
         <button class="btn block" type="button" id="redoBtn">목표 대회·기록 다시 정하기</button>
       </div>
+      <div class="card">
+        <div class="card-h"><h3>내보내기</h3></div>
+        <button class="btn block" type="button" id="copyMd">계획을 글로 복사 (카톡·메모에 붙여넣기)</button>
+      </div>
       
       <div class="card" id="setGarminCard">
         <div class="card-h"><h3>⌚ 가민 연결</h3></div>
@@ -1340,10 +1381,6 @@
         <div class="card-h"><h3>제미나이 AI</h3><span class="ai-badge" id="setAiState"></span></div>
         <p class="sub" style="margin:0 0 10px">AI 코칭에 쓸 키를 정해요. 내 키가 없으면 크루 관리자 키로 하루 정해진 횟수만큼 분석해요.</p>
         <button class="btn block" type="button" id="setAiKeyBtn">AI 키 설정</button>
-      </div>
-      <div class="card">
-        <div class="card-h"><h3>내보내기</h3></div>
-        <button class="btn block" type="button" id="copyMd">계획을 글로 복사 (카톡·메모에 붙여넣기)</button>
       </div>
     </section>
   </div>
@@ -7705,8 +7742,9 @@ function renderPlan(){
   $('phName').textContent=P.target.name; $('phMeta').textContent=`${P.target.date.replace(/-/g,'.')} · ${P.target.event} · 목표 ${fmtT(P.goalSec)}`;
   $('phDday').innerHTML=`${d>0?'D-'+d:d===0?'D-DAY':'완료'}<small>${P.weeks.length}주 계획</small>`;
   $('pTabs').querySelectorAll('.chip').forEach(c=>c.classList.toggle('on',c.dataset.t===tab));
-  ['goal','week','race','log','set'].forEach(k=>$('t-'+k).hidden=k!==tab);
-  ({goal:renderGoal, week:renderWeeks, race:renderRace, log:renderLog, set:renderSet})[tab]();
+  if(tab==='race') tab='week';
+  ['goal','week','log','ai','set'].forEach(k=>$('t-'+k).hidden=k!==tab);
+  ({goal:renderGoal, week:()=>{ renderWeeks(); renderRace(); raceDayOpen_(); }, log:renderLog, ai:renderAi, set:renderSet})[tab]();
 }
 $('pTabs').onclick=e=>{ const c=e.target.closest('.chip'); if(!c) return; tab=c.dataset.t; renderPlan(); };
 
@@ -7729,8 +7767,10 @@ function renderGoal(){
   const z=zones(); $('zones').innerHTML=[['마라톤',z.mp],['조깅·LSD',z.easy],['템포',z.tempo],['인터벌',z.interval]].map(([k,v])=>`<div class="zone"><div class="k">${k}</div><div class="v">${fmtP(v)}</div><div class="kh">시속 ${kmh(v)}</div></div>`).join('');
   $('wDays').value=String(P.weeklyDays); $('wReason').innerHTML=`추천 <b>주 ${P.recDays}회</b> · ${P.recReason}`;
   $('days7').innerHTML=DOW.map((n,i)=>`<div class="dbox"><b>${n}</b><select data-i="${i}" class="role-${P.roles[i]}" aria-label="${n}요일 훈련">${[['rest','휴식'],['easy','조깅'],['point','포인트'],['long','롱런']].map(([v,l])=>`<option value="${v}" ${P.roles[i]===v?'selected':''}>${l}</option>`).join('')}</select></div>`).join('');
-  renderAiState(); renderAiOut();
 }
+// 대회 당일 준비: 주간 계획 맨 아래. 대회 전주부터는 펼쳐 둠
+let raceDayAuto=null;
+function raceDayOpen_(){ const el=$('raceDay'); if(!el) return; const near=curWeekIdx()>=P.weeks.length-2; if(raceDayAuto!==near){ el.open=near; raceDayAuto=near; } }
 $('goals').onclick=e=>{ const b=e.target.closest('.goal'); if(!b) return; setPlanGoal_(P.goals[+b.dataset.i].sec, +b.dataset.i); };
 $('goalIn').onchange=()=>{ const v=id=>parseInt($(id).value)||0; setPlanGoal_(Math.max(900,v('gH')*3600+v('gM')*60+v('gS')), -1); };
 $('wDays').onchange=e=>{ P.weeklyDays=+e.target.value; P.roles=rolesFor(P.weeklyDays); save(); renderGoal(); };
@@ -7942,15 +7982,15 @@ const MODELS=[['gemini-3.5-flash-lite','Gemini 3.5 Flash-Lite (빠르고 무료 
 function gemModel(){ const m=LS.get(KEY_MODEL,''); return (!m||/^gemini-2\.5-/.test(m))?MODELS[0][0]:m; }
 function gemKey(){ return LS.get(KEY_GEM,''); }
 // 관리자 키: 내 키가 없을 때 크루 공용 키를 회원마다 하루 2번까지. 실제 앱에서는 Apps Script가 이름·날짜별로 세고 막음 (여기선 흉내)
-const ADMIN_DAILY=2;
+const ADMIN_DAILY=5;
 let ADMIN_LEFT=ADMIN_DAILY;   // 서버(Code.gs)가 이름·날짜별로 센 남은 횟수
 function adminLeft(){ return ADMIN_LEFT; }
-async function tpLoadQuota(){ const r=await apiPost('aiQuota',{name:ME}); if(r&&r.ok){ ADMIN_LEFT=r.left; if(!$('t-goal').hidden) renderAiState(); } }
+async function tpLoadQuota(){ const r=await apiPost('aiQuota',{name:ME}); if(r&&r.ok){ ADMIN_LEFT=r.left; if(!$('t-ai').hidden) renderAiState(); } }
 function renderAiState(){ const k=gemKey(), left=adminLeft();
   { const row=$('gmAiRow'), on=(state.garmin||[]).includes(ME); if(row){ row.hidden=!on; $('gmAiOn').checked=!!(P&&P.gmAi&&P.gmAi.on); $('gmAiAsk').textContent=P&&P.gmAi?'':'· 처음 분석할 때 물어봐요'; } }
   const unl=left>=999;
   $('aiState').textContent = k ? `내 키 ··${k.slice(-4)}` : unl ? '관리자 키 · 관리자 제한 없음' : `관리자 키 · 오늘 ${left}회 남음`;
-  $('aiRun').disabled=false; $('aiRun').textContent = k||left ? 'AI 분석 받기' : '오늘 관리자 키 다 씀 · 내 키 넣기';
+  document.querySelectorAll('.ai-go').forEach(b=>{ if(b.dataset.busy) return; b.disabled=false; b.textContent = k||left ? AI_KINDS[b.dataset.ai].btn : '오늘 관리자 키 다 씀 · 내 키 넣기'; });
   const q=$('aiQuota'); if(q) q.innerHTML = k ? '내 제미나이 키로 분석해요. 횟수 제한은 구글 무료 한도만큼이에요.' : (unl ? '<b>관리자 키</b>로 분석해요. 관리자는 횟수 제한이 없어요.' : `내 키가 없어서 <b>관리자 키</b>로 분석해요. 크루 전체가 나눠 쓰는 키라 <b>한 사람당 하루 ${ADMIN_DAILY}번</b>까지예요. 더 쓰려면 <b>설정 → AI 키 설정</b>에서 내 키를 넣어 주세요.`); }
 $('setAiKeyBtn').onclick=openKeySheet;
 // 내 AI(ChatGPT·Claude·Gemini 앱 등)로 보낼 글: 목표·기록·주간 계획·가민 상세까지 한 번에 복사하거나 공유
@@ -8018,16 +8058,18 @@ async function gemini(prompt, key, model, json=true, retried=false){
 }
 // 가민 기록은 회원이 동의(P.gmAi.on)하고 '관리자 키(유료 등급, 학습에 안 쓰임)'로 보낼 때만 AI에 넣음. 아니면 완료 여부만
 window.tpAiPrompt_=(g)=>aiPrompt(g);
-window.tpForceAiChange_=()=>{ if(P&&P.ai) P.ai.hash=''; };
+window.tpForceAiChange_=()=>{ if(P&&P.aiRes) Object.values(P.aiRes).forEach(a=>{ if(a) a.hash=''; }); };
+// mode: true(내보내기) | 'total' | 'goal' | 'plan' | 'exec'
 function aiPrompt(useGarmin, forExport, days){
-  const win=days||28, cap=forExport?500:28;
+  const mode = forExport===true ? 'export' : (forExport||'total');
+  const win = days==null ? 28 : days, cap = (mode==='export'||mode==='exec') ? 500 : 28;
   const tg=P.target, z=zones(), recs=REC_KINDS.map(x=>({lab:x.lab,...P.recs[x.k]})).filter(r=>r.sec);
   const recent=MY_RECORDS.slice(0,10).map(r=>`${r.date} ${r.raceName} ${r.event} ${r.result}`).join('\n');
   const wk=P.weeks.map(w=>`${w.no}주(${w.mon}~, ${w.phase}): `+w.days.filter(d=>d.type!=='none').map(d=>`${DOW[dow0(new Date(d.date))]} ${d.type==='rest'?'휴식':d.title}${d.done?(d.garminId&&!useGarmin?' [완료]':` [완료 ${d.actKm}km${durSec_(d)?' '+fmtDur_(durSec_(d)):''}${d.garminId&&d.note?' '+String(d.note).replace('⌚ 가민 · ',''):''}]`):''}`).join(', ')).join('\n');
   const since=ymd(addD(new Date(TODAY),-win)), dets=useGarmin && P.gmDetails ? Object.keys(P.gmDetails).filter(k=>k>=since).sort().slice(-cap) : [];
-  const wkTxt = win>=9999 ? '계획 전체' : win%7===0 ? `최근 ${win/7}주` : `최근 ${win}일`;
+  const wkTxt = win>=9999 ? '계획 전체' : win===0 ? '오늘' : win%7===0 ? `최근 ${win/7}주` : `최근 ${win}일`;
   const dx=dets.length ? `\n[${wkTxt} 러닝 상세 (가민, 구간은 페이스/평균심박. 심박 드리프트=전반 대비 후반 효율 저하 %, 5% 넘으면 유산소 기반 부족 신호. 심박구간 Z1~Z5=최고심박의 70/80/87/93% 기준)]\n${dets.map(k=>`${k} ${P.gmDetails[k]}`).join('\n')}` : '';
-  const ex=useGarmin && Array.isArray(P.extra) && P.extra.length ? `\n[계획 밖 추가 러닝 (가민)]\n${P.extra.filter(x=>forExport?x.date>=since:true).slice(forExport?-cap:-20).map(x=>`${x.date} ${x.km}km ${fmtDur_(durSec_(x))} ${String(x.note||'').replace('⌚ 가민 · ','')}`).join('\n')}` : '';
+  const ex=useGarmin && Array.isArray(P.extra) && P.extra.length ? `\n[계획 밖 추가 러닝 (가민)]\n${P.extra.filter(x=>(mode==='export'||mode==='exec')?x.date>=since:true).slice((mode==='export'||mode==='exec')?-cap:-20).map(x=>`${x.date} ${x.km}km ${fmtDur_(durSec_(x))} ${String(x.note||'').replace('⌚ 가민 · ','')}`).join('\n')}` : '';
   return `너는 한국 러닝 크루의 마라톤 코치야. 아래 러너의 정보를 보고 한국어로, 짧고 구체적으로 답해.
 [목표] ${tg.name} / ${tg.date} / ${tg.event} ${tg.dist}km / 오늘 ${ymd(TODAY)} / 목표 기록 ${fmtT(P.goalSec)} (평균 ${fmtP(z.mp)}/km)
 [한 달 평균 거리] ${P.monthlyKm}km
@@ -8036,23 +8078,28 @@ function aiPrompt(useGarmin, forExport, days){
 ${recent}
 [주간 계획과 완료 현황]
 ${wk}${ex}${dx}
-${forExport ? `위 정보를 보고 다음을 알려줘:
+${aiAsk_(mode, since, wkTxt, useGarmin && dets.length)}`;
+}
+function aiAsk_(mode, since, wkTxt, hasG){
+  const today=ymd(TODAY);
+  if(mode==='export') return `위 정보를 보고 다음을 알려줘:
 1. 현재 상태 진단 (2~3문장)
 2. 목표 기록이 현실적인지, 추천 목표 기록과 이유
 3. 부상·과훈련 위험 (최대 3개)
 4. 이번 주와 다음 주 계획에서 바꿀 점 (요일과 거리 포함, 최대 4개)
-5. 대회 당일 페이스 운영 조언` : `다음 JSON 하나로만 답해:`}
-${forExport?'':'{"summary":"현재 상태 진단 2~3문장","goal":{"sec":추천 목표 기록 초,"reason":"한 문장"},"risks":["부상·과훈련 위험 최대 3개"],"adjust":["이번 주와 다음 주 계획에서 바꿀 점 최대 4개, 요일과 거리 포함"],"race":"대회 당일 운영 조언 1~2문장"}'}`;
-}
-function renderAiOut(){ const a=P.ai; if(!a){ $('aiOut').innerHTML=''; return; } const r=a.result;
-  $('aiOut').innerHTML=`<div class="ai-out">${a.admin?`<div class="hint" style="margin-top:4px">관리자 키 사용 · 오늘 ${adminLeft()}번 남음</div>`:''}
-    <p style="margin:8px 0">${esc(r.summary)}</p>
-    ${r.goal&&r.goal.sec?`<h4>AI 추천 목표 ${fmtT(r.goal.sec)} <span class="hint">${fmtP(r.goal.sec/P.target.dist)}/km</span></h4><div class="sub">${esc(r.goal.reason||'')}</div><button class="btn sm" type="button" id="aiApply" style="margin-top:6px">이 목표로 바꾸기</button>`:''}
-    ${r.risks&&r.risks.length?`<h4>주의할 점</h4><ul>${r.risks.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
-    ${r.adjust&&r.adjust.length?`<h4>계획 조정 의견</h4><ul>${r.adjust.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><div class="hint" style="margin-top:4px">주간 계획의 ✎ 로 직접 반영할 수 있어요</div>`:''}
-    ${r.race?`<h4>대회 당일</h4><div>${esc(r.race)}</div>`:''}
-    <div class="hint" style="margin-top:8px">${new Date(a.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} · ${esc(a.model)}</div></div>`;
-  const ap=$('aiApply'); if(ap) ap.onclick=()=>{ setPlanGoal_(Math.round(r.goal.sec), -1); toast('목표를 바꿨어요. 주간 계획에 반영하려면 아래 버튼을 눌러 주세요'); };
+5. 대회 당일 페이스 운영 조언`;
+  if(mode==='goal') return `[할 일: 목표 분석] 대회 기록과 기준 기록, 훈련 실시 현황(완료율·실제 거리·페이스${hasG?'·가민 심박 상세':''})을 보고 지금 목표 기록이 적절한지 판단해. 남은 기간에 이룰 수 있는 현실적인 목표를 초 단위로 제안해.
+다음 JSON 하나로만 답해:
+{"level":"적절|도전적|무리|여유 중 하나","summary":"판단 근거 2~3문장","goal":{"sec":추천 목표 기록 초,"reason":"한 문장"}}`;
+  if(mode==='plan') return `[할 일: 계획 분석] 대회 기록과 훈련 실시 현황을 보고, 목표 기록을 이루기에 남은 주간 계획(주간 거리, 포인트 훈련 종류와 빈도, 롱런 길이, 테이퍼)이 타당한지 판단해. 다시 짤 때 쓸 주당 훈련 횟수(3~6)와 거리 배율(0.8, 0.9, 1, 1.08 중 하나)을 제안해.
+다음 JSON 하나로만 답해:
+{"verdict":"타당|보완 필요|무리 중 하나","summary":"판단 근거 2~3문장","issues":["부족하거나 무리한 점 최대 4개"],"changes":["바꿀 점 최대 4개, 요일·거리 포함"],"weeklyDays":주당 훈련 횟수,"scale":거리 배율}`;
+  if(mode==='exec') return `[할 일: 실시 분석] 분석 기간은 ${wkTxt} (${since} ~ ${today})이야. 이 기간에 실제로 한 훈련${hasG?'과 가민 상세(1km 구간 페이스·심박, 전후반, 심박 드리프트, 심박 구간)':''}만 근거로 판단해. 기간 밖 기록은 참고만 해.${hasG?'':' 가민 상세가 없으면 완료 기록의 거리·시간으로 판단해.'}
+다음 JSON 하나로만 답해:
+{"summary":"현재 상태 진단 2~3문장","risks":["부상·과훈련 위험 최대 3개"]}`;
+  return `[할 일: 종합 분석] 목표의 적절성, 계획의 타당성, 최근 실시 상태를 모두 아울러 판단해.
+다음 JSON 하나로만 답해:
+{"summary":"현재 상태 진단 2~3문장","goal":{"sec":추천 목표 기록 초,"reason":"한 문장"},"risks":["부상·과훈련 위험 최대 3개"],"adjust":["이번 주와 다음 주 계획에서 바꿀 점 최대 4개, 요일과 거리 포함"],"race":"대회 당일 운영 조언 1~2문장"}`;
 }
 async function adminGemini(prompt){
   const r=await apiPost('aiCoach',{name:ME, prompt});
@@ -8061,35 +8108,88 @@ async function adminGemini(prompt){
   return {result:r.result};
 }
 // 가민을 연결한 회원이 관리자 키로 처음 분석할 때 한 번만 묻기 (명시적 동의). 고른 값은 P.gmAi에 기억, AI 카드 체크로 언제든 변경
-$('aiRun').onclick=()=>{
+const AI_KINDS={ total:{name:'종합 분석', btn:'종합 분석 받기'}, goal:{name:'목표 분석', btn:'목표 분석 받기'}, plan:{name:'계획 분석', btn:'계획 분석 받기'}, exec:{name:'실시 분석', btn:'실시 분석 받기'} };
+const EXEC_PER=[[0,'오늘'],[7,'1주'],[14,'2주'],[28,'4주'],[56,'8주'],[84,'12주'],[9999,'계획 전체']];
+let execDays=0;   // 실시 분석 기간 (기본: 오늘)
+function renderAi(){
+  $('aiExecPer').innerHTML=EXEC_PER.map(([d,l])=>`<button type="button" class="chip${d===execDays?' on':''}" data-d="${d}">${l}</button>`).join('');
+  renderAiState(); Object.keys(AI_KINDS).forEach(renderAiRes_);
+}
+$('aiExecPer').onclick=e=>{ const b=e.target.closest('[data-d]'); if(!b) return; execDays=+b.dataset.d; renderAi(); };
+document.querySelectorAll('.ai-go').forEach(b=>b.onclick=()=>aiStart_(b.dataset.ai));
+// 가민을 연결한 회원이 관리자 키로 처음 분석할 때 한 번만 묻기 (명시적 동의). 고른 값은 P.gmAi에 기억, 설정 탭 체크로 언제든 변경
+function aiStart_(kind){
   const key=gemKey();
   if(!key && adminLeft()>0 && (state.garmin||[]).includes(ME) && !P.gmAi){
     sheet(`<div class="sheet-h"><h3>⌚ 가민 기록도 함께 보낼까요?</h3><button class="x" type="button" id="sX" aria-label="닫기">✕</button></div>
-      <p class="sub" style="margin:0 0 12px; line-height:1.6">가민 기록(거리·시간·평균 심박·케이던스)도 함께 보내면 더 정확한 코칭을 받을 수 있어요. 크루 관리자 키(유료 등급 Gemini)로만 보내고 <b>AI 학습에는 쓰이지 않아요.</b> 고른 값은 기억하고, AI 코칭 카드의 체크로 언제든 바꿀 수 있어요. <a href="privacy.html#ai" target="_blank" rel="noopener">자세히</a></p>
+      <p class="sub" style="margin:0 0 12px; line-height:1.6">가민 기록(거리·시간·평균 심박·케이던스·구간 상세)도 함께 보내면 더 정확한 코칭을 받을 수 있어요. 크루 관리자 키(유료 등급 Gemini)로만 보내고 <b>AI 학습에는 쓰이지 않아요.</b> 고른 값은 기억하고, 설정 탭의 체크로 언제든 바꿀 수 있어요. <a href="privacy.html#ai" target="_blank" rel="noopener">자세히</a></p>
       <div class="acts" style="flex-direction:column; gap:8px"><button class="btn pri" type="button" id="gmAiYes" style="width:100%">동의하고 분석</button><button class="btn" type="button" id="gmAiNo" style="width:100%">가민 기록 없이 분석</button></div>`,()=>{
       $('sX').onclick=closeSheet;
-      const pick=on=>{ P.gmAi={on, at:new Date().toISOString()}; save(); closeSheet(); renderAiState(); runAi_(); };
+      const pick=on=>{ P.gmAi={on, at:new Date().toISOString()}; save(); closeSheet(); renderAiState(); runAi_(kind); };
       $('gmAiYes').onclick=()=>pick(true); $('gmAiNo').onclick=()=>pick(false);
     });
     return;
   }
-  runAi_();
-};
-// 같은 날, 보내는 내용(계획·기록·가민)이 그대로면 AI를 다시 부르지 않고 저장된 결과를 보여 줌 (비용·횟수 절약)
-function strHash_(t){ let h=5381; for(let i=0;i<t.length;i++) h=((h<<5)+h+t.charCodeAt(i))|0; return (h>>>0).toString(36)+'.'+t.length; }
-async function runAi_(){
-  const key=gemKey(), model=gemModel();
-  const prompt = key ? aiPrompt() : aiPrompt(!!(P.gmAi&&P.gmAi.on) && (state.garmin||[]).includes(ME));
-  const h=strHash_((key?'k:':'a:')+prompt), today=ymd(TODAY);
-  if(P.ai && P.ai.day===today && P.ai.hash===h){ renderAiOut(); toast('오늘 같은 내용으로 이미 분석했어요. 저장된 결과를 보여 드려요'); $('aiOut').scrollIntoView({behavior:'smooth',block:'nearest'}); return; }
-  if(!key && adminLeft()<=0){ openKeySheet(); return; }
-  $('aiRun').disabled=true; $('aiRun').textContent='분석하는 중…'; $('aiOut').innerHTML='';
-  try{
-    if(!key){ const r=await adminGemini(prompt); P.ai={at:new Date().toISOString(), day:today, hash:h, model:'관리자 키', result:r.result, admin:true}; save(); renderAiOut(); return; }
-    const result=await gemini(prompt, key, model); P.ai={at:new Date().toISOString(), day:today, hash:h, model, result}; save(); renderAiOut(); }
-  catch(e){ $('aiOut').innerHTML=`<div class="ai-err">${esc(e.message)}</div>`; }
-  finally{ renderAiState(); }
+  runAi_(kind);
 }
+// 같은 날, 보내는 내용이 그대로면 AI를 다시 부르지 않고 저장된 결과를 보여 줌 (비용·횟수 절약). 분석 종류마다 따로 저장
+function strHash_(t){ let h=5381; for(let i=0;i<t.length;i++) h=((h<<5)+h+t.charCodeAt(i))|0; return (h>>>0).toString(36)+'.'+t.length; }
+async function runAi_(kind){
+  kind=kind||'total';
+  const key=gemKey(), model=gemModel(), useG=!key && !!(P.gmAi&&P.gmAi.on) && (state.garmin||[]).includes(ME);
+  const prompt=aiPrompt(useG, kind, kind==='exec'?execDays:28);
+  const h=strHash_((key?'k:':'a:')+kind+':'+prompt), today=ymd(TODAY), out=$('aiRes-'+kind), btn=document.querySelector(`.ai-go[data-ai="${kind}"]`);
+  P.aiRes=P.aiRes||{};
+  const prev=P.aiRes[kind];
+  if(prev && prev.day===today && prev.hash===h){ renderAiRes_(kind); toast('오늘 같은 내용으로 이미 분석했어요. 저장된 결과를 보여 드려요'); out.scrollIntoView({behavior:'smooth',block:'nearest'}); return; }
+  if(!key && adminLeft()<=0){ openKeySheet(); return; }
+  btn.disabled=true; btn.dataset.busy='1'; btn.textContent='분석하는 중…'; out.innerHTML='';
+  try{
+    let result, admin=false;
+    if(!key){ const r=await adminGemini(prompt); result=r.result; admin=true; } else result=await gemini(prompt, key, model);
+    P.aiRes[kind]={at:new Date().toISOString(), day:today, hash:h, model:admin?'관리자 키':model, admin, result, days:kind==='exec'?execDays:undefined};
+    if(kind==='total') P.ai=P.aiRes.total;
+    save(); renderAiRes_(kind);
+  }catch(e){ out.innerHTML=`<div class="ai-err">${esc(e.message)}</div>`; }
+  finally{ delete btn.dataset.busy; renderAiState(); }
+}
+const lvCls_=t=>/무리|부족|높|위험|어려/.test(t||'')?'bad':/보완|도전|조정|여유|낮/.test(t||'')?'warn':'';
+function aiMeta_(a){ return `<div class="hint" style="margin-top:8px">${new Date(a.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} · ${esc(a.model)}${a.days!=null?` · ${(EXEC_PER.find(x=>x[0]===a.days)||[,''])[1]}`:''}</div>`; }
+const ul_=(t,arr)=>arr&&arr.length?`<h4>${t}</h4><ul>${arr.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
+function renderAiRes_(kind){
+  const out=$('aiRes-'+kind); if(!out) return;
+  const a=(P.aiRes||{})[kind] || (kind==='total'?P.ai:null); if(!a||!a.result){ out.innerHTML=''; return; }
+  const r=a.result;
+  if(kind==='total'){
+    out.innerHTML=`<div class="ai-out"><p style="margin:8px 0">${esc(r.summary)}</p>
+      ${r.goal&&r.goal.sec?`<h4>AI 추천 목표 ${fmtT(r.goal.sec)} <span class="hint">${fmtP(r.goal.sec/P.target.dist)}/km</span></h4><div class="sub">${esc(r.goal.reason||'')}</div>`:''}
+      ${ul_('주의할 점', r.risks)}${ul_('계획 조정 의견', r.adjust)}
+      ${r.race?`<h4>대회 당일</h4><div>${esc(r.race)}</div>`:''}${aiMeta_(a)}</div>`;
+  }else if(kind==='goal'){
+    const g=r.goal&&+r.goal.sec;
+    out.innerHTML=`<div class="ai-out"><p style="margin:8px 0">${r.level?`<span class="ai-lv ${lvCls_(r.level)}">${esc(r.level)}</span>`:''}${esc(r.summary||'')}</p>
+      ${g?`<h4>추천 목표 ${fmtT(g)} <span class="hint">${fmtP(g/P.target.dist)}/km · 지금 ${fmtT(P.goalSec)}</span></h4><div class="sub">${esc(r.goal.reason||'')}</div>
+      ${Math.round(g)!==P.goalSec?`<button class="btn sm pri" type="button" id="aiGoalApply" style="margin-top:8px">이 목표로 바꾸기</button>`:'<div class="hint" style="margin-top:6px">지금 목표와 같아요</div>'}`:''}${aiMeta_(a)}</div>`;
+    const ap=$('aiGoalApply'); if(ap) ap.onclick=()=>{
+      setPlanGoal_(Math.round(g), -1);
+      if(confirm(`목표를 ${fmtT(Math.round(g))}로 바꿨어요.\n새 목표 페이스로 주간 계획도 다시 짤까요? (완료한 날은 그대로)`)){ buildWeeks(curWeekIdx(),1); save(); tab='week'; renderPlan(); toast('새 목표로 남은 주를 다시 짰어요'); }
+      else { tab='ai'; renderPlan(); toast('목표를 바꿨어요'); } };
+  }else if(kind==='plan'){
+    const wd=[3,4,5,6].includes(+r.weeklyDays)?+r.weeklyDays:P.weeklyDays, sc=[0.8,0.9,1,1.08].includes(+r.scale)?+r.scale:1;
+    const chg = wd!==P.weeklyDays || sc!==1;
+    out.innerHTML=`<div class="ai-out"><p style="margin:8px 0">${r.verdict?`<span class="ai-lv ${lvCls_(r.verdict)}">${esc(r.verdict)}</span>`:''}${esc(r.summary||'')}</p>
+      ${ul_('부족하거나 무리한 점', r.issues)}${ul_('바꿀 점', r.changes)}
+      <h4>다시 짜기 제안</h4><div class="sub">주 ${wd}회${wd!==P.weeklyDays?` (지금 ${P.weeklyDays}회)`:''} · 거리 ${Math.round(sc*100)}%</div>
+      <button class="btn sm ${chg?'pri':''}" type="button" id="aiPlanApply" style="margin-top:8px">이 의견으로 남은 주 다시 짜기</button>${aiMeta_(a)}</div>`;
+    $('aiPlanApply').onclick=()=>{
+      if(!confirm(`이번 주부터 대회까지 주 ${wd}회, 거리 ${Math.round(sc*100)}%로 다시 짤까요?\n완료한 날은 그대로 둬요. 세부 의견은 주간 계획의 ✎로 직접 고칠 수 있어요.`)) return;
+      if(wd!==P.weeklyDays){ P.weeklyDays=wd; P.roles=rolesFor(wd); }
+      buildWeeks(curWeekIdx(), sc); save(); tab='week'; renderPlan(); toast('AI 의견으로 남은 주를 다시 짰어요'); };
+  }else if(kind==='exec'){
+    out.innerHTML=`<div class="ai-out"><p style="margin:8px 0">${esc(r.summary||'')}</p>${ul_('부상·과훈련 위험', r.risks)}${aiMeta_(a)}</div>`;
+  }
+}
+function renderAiOut(){ renderAiRes_('total'); }
 
 // ===================== 설정·내보내기 =====================
 function openSetup(){
