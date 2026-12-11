@@ -314,7 +314,9 @@
   .sg-cmt{font-size:13.5px; line-height:1.5; padding:6px 0; border-bottom:1px solid #f2efe9; display:flex; gap:8px;}
   .sg-cmt span{flex:1; white-space:pre-wrap; word-break:break-word;} .sg-cmt small{color:#9a9388; white-space:nowrap;}
   .sg-cmt button{border:0; background:none; color:#b23a2b; font-size:12px; padding:0; cursor:pointer;}
-  .sg-cin{display:flex; gap:6px; margin-top:8px;} .sg-cin input{flex:1; height:36px; border-radius:8px; border:1px solid #d9d3c8; padding:0 10px; font:inherit;}
+  .sg-cin{display:flex; gap:6px; margin-top:8px; align-items:flex-end;}
+  .sg-cin textarea{flex:1; min-width:0; min-height:38px; box-sizing:border-box; border-radius:8px; border:1px solid #d9d3c8; padding:8px 10px; font:inherit; font-size:14px; line-height:1.45; resize:none; overflow:hidden;}
+  .sg-cin .btn{flex:0 0 auto; white-space:nowrap; height:38px;}
   .sg-admin{margin-top:10px; padding-top:10px; border-top:1px solid #e6e1d8; display:grid; gap:6px;}
   .sg-admin textarea{resize:none; overflow:hidden; box-sizing:border-box; width:100%; min-height:60px; border-radius:8px; border:1px solid #d9d3c8; padding:8px; font:inherit;}
   .sg-admin .row{display:flex; gap:6px; align-items:center; flex-wrap:wrap;}
@@ -4668,7 +4670,7 @@ function sgRender_(loading){
   const b=document.getElementById('sgBody'), esc2=escapeHtml;
   // 뒤에서 목록이 새로 그려져도 쓰던 칸의 커서·댓글 입력을 잃지 않게
   const ae=document.activeElement, keep=ae&&b.contains(ae)&&ae.id?{id:ae.id, v:ae.value, s:ae.selectionStart, e:ae.selectionEnd}:null;
-  const cmtDraft={}; b.querySelectorAll('.sg-cin input, .sg-admin textarea').forEach(i=>{ if(i.value) cmtDraft[i.id]=i.value; });
+  const cmtDraft={}; b.querySelectorAll('.sg-cin textarea, .sg-admin textarea').forEach(i=>{ if(i.value) cmtDraft[i.id]=i.value; });
   const all=SG_.pending.map(q=>({id:q.tmp, at:q.at, text:q.text, photos:q.photos.map(x=>({u:x.url})), status:'open', reply:'', mine:true, comments:[], pend:q})).concat(SG_.posts);
   const list=all.filter(p=>SG_.filter==='all'||(SG_.filter==='mine'?p.mine:p.status===SG_.filter));
   const cnt=k=>all.filter(p=>k==='mine'?p.mine:p.status===k).length;
@@ -4687,16 +4689,16 @@ function sgRender_(loading){
       ${p.reply?`<div class="sg-reply"><b>🛠 관리자 공식 답변 · ${sgTime_(p.replyAt)}</b><div>${esc2(p.reply)}</div></div>`:''}
       ${p.pend?`<div class="sg-foot sg-pend">${p.pend.fail?`<span class="bad">⚠️ 올리지 못했어요</span><button type="button" data-retry="${p.id}">다시 올리기</button><button type="button" class="del" data-drop="${p.id}">지우기</button>`:'<span>⏳ 올리는 중…</span>'}</div>`:`<div class="sg-foot"><button type="button" data-tg="${p.id}">💬 댓글 ${p.comments.length}</button>${p.mine||SG_.admin?`<button type="button" class="del" data-del="${p.id}">삭제</button>`:''}</div>`}
       ${!p.pend&&SG_.open[p.id]?`<div class="sg-cmts">${p.comments.map(c=>`<div class="sg-cmt"><span>${esc2(c.text)}</span><small>${sgTime_(c.at)}</small>${c.mine||SG_.admin?`<button type="button" data-del="${c.id}">삭제</button>`:''}</div>`).join('')}
-        <div class="sg-cin"><input id="sgc_${p.id}" maxlength="1000" placeholder="익명 댓글"><button class="btn sm" type="button" data-cm="${p.id}">등록</button></div></div>`:''}
+        <div class="sg-cin"><textarea id="sgc_${p.id}" rows="1" maxlength="1000" placeholder="익명 댓글"></textarea><button class="btn sm" type="button" data-cm="${p.id}">등록</button></div></div>`:''}
       ${SG_.admin&&!p.pend?`<div class="sg-admin"><textarea id="sgr_${p.id}" placeholder="공식 답변 (모두에게 '관리자 공식 답변'으로 보여요)">${esc2(p.reply)}</textarea>
         <div class="row"><select data-st="${p.id}">${Object.entries(SG_ST_).map(([k,l])=>`<option value="${k}" ${p.status===k?'selected':''}>${l}</option>`).join('')}</select><button class="btn sm pri" type="button" data-rp="${p.id}">${p.reply?'답변 고치기':'공식 답변 달기'}</button></div></div>`:''}
     </div>`).join('')}`;
   // 썸네일 불러오기
   b.querySelectorAll('img[data-thumb]').forEach(async im=>{ im.src=await sgImg_(im.dataset.thumb); });
-  Object.entries(cmtDraft).forEach(([id,v])=>{ const i=document.getElementById(id); if(i&&i.tagName==='INPUT') i.value=v; else if(i&&i.value!==v&&document.activeElement!==i&&keep&&keep.id===id) i.value=v; });
+  Object.entries(cmtDraft).forEach(([id,v])=>{ const i=document.getElementById(id); if(i&&/^sgc_/.test(id)) i.value=v; else if(i&&i.value!==v&&document.activeElement!==i&&keep&&keep.id===id) i.value=v; });
   if(keep){ const i=document.getElementById(keep.id); if(i){ i.value=keep.v; i.focus(); try{ i.setSelectionRange(keep.s,keep.e); }catch(e){} } }
   const grow=t=>{ t.style.height='auto'; t.style.height=(t.scrollHeight+2)+'px'; };
-  b.querySelectorAll('.sg-write textarea, .sg-admin textarea').forEach(t=>{ grow(t); t.addEventListener('input',()=>grow(t)); });
+  b.querySelectorAll('.sg-write textarea, .sg-admin textarea, .sg-cin textarea').forEach(t=>{ grow(t); t.addEventListener('input',()=>grow(t)); });
   const ta=document.getElementById('sgText'); ta.addEventListener('input',()=>{ SG_.draft=ta.value; });
   const fi=document.getElementById('sgFile'), ap=document.getElementById('sgAddPh'); if(ap) ap.onclick=()=>fi.click();
   fi.onchange=async()=>{ const files=[...fi.files].slice(0,3-SG_.photos.length); for(const f of files){ try{ const big=await compressImage_(f,1600,0.8), th=await compressImage_(f,320,0.7); SG_.photos.push({big, th, url:URL.createObjectURL(th)}); }catch(e){ toast('사진을 읽지 못했어요'); } } fi.value=''; sgRender_(); };
