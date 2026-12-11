@@ -2608,7 +2608,7 @@ function enterApp(){ setTimeout(()=>{ try{ trackVisit_(); }catch(e){} },0);
 function updateAdminUI(){
   document.getElementById('adminAddRaceBtn').style.display = isAdmin_() ? 'block' : 'none';
   { const mb=document.getElementById('memberMgrBtn'); mb.style.display = state.user ? 'block' : 'none';
-    mb.innerHTML = isAdmin_() ? `🛠 앱 관리${sgHasNew_()?'<i class="sg-dot"></i>':''}` : '💬 건의사항'; }
+    mb.innerHTML = isAdmin_() ? `🛠 앱 관리${sgHasNew_()?'<i class="sg-dot"></i>':''}` : `💬 건의사항${sgHasNew_()?'<i class="sg-dot"></i>':''}`; }
 }
 
 /* ================= 탭 전환 ================= */
@@ -4660,10 +4660,10 @@ const AI_KINDS_LABEL_={total:'종합 분석', goal:'목표 분석', plan:'계획
 const SG_SEEN_='sio-suggest-seen', SG_ST_={open:'접수', review:'검토 중', done:'반영 완료', hold:'보류'};
 let SG_={posts:[], pending:[], admin:false, open:{}, filter:'all', photos:[], hl:'', busy:false};
 const SG_IMG_={};
-function sgHasNew_(){ if(!isAdmin_()) return false; let seen=''; try{ seen=localStorage.getItem(SG_SEEN_)||''; }catch(e){} return !!state.suggestLatest && state.suggestLatest>seen; }
+function sgHasNew_(){ let seen=''; try{ seen=localStorage.getItem(SG_SEEN_)||''; }catch(e){} return !!state.suggestLatest && state.suggestLatest>seen; }
 function sgMarkSeen_(){ const t=SG_.posts.reduce((m,p)=>p.at>m?p.at:m,''); if(t){ try{ localStorage.setItem(SG_SEEN_, t); }catch(e){} } if(typeof updateAdminUI==='function') updateAdminUI(); }
 async function sgOpen_(hl){ SG_.hl=hl||''; if(hl) SG_.open[hl]=true; open_('suggestOverlay'); sgRender_(true); await sgLoad_(); }
-async function sgLoad_(){ const r=await apiPost('suggestList',{user:state.user}); if(r&&r.ok){ SG_.posts=r.posts; SG_.admin=r.admin; if(SG_.admin) sgMarkSeen_(); } else SG_.err=(r&&r.error)||'불러오지 못했어요'; sgRender_(); if(SG_.hl){ const el=document.getElementById('sg_'+SG_.hl); if(el){ el.scrollIntoView({block:'center'}); SG_.hl=''; } } }
+async function sgLoad_(){ const r=await apiPost('suggestList',{user:state.user}); if(r&&r.ok){ SG_.posts=r.posts; SG_.admin=r.admin; sgMarkSeen_(); } else SG_.err=(r&&r.error)||'불러오지 못했어요'; sgRender_(); if(SG_.hl){ const el=document.getElementById('sg_'+SG_.hl); if(el){ el.scrollIntoView({block:'center'}); SG_.hl=''; } } }
 const sgTime_=t=>{ const d=new Date(String(t).replace(' ','T')+'+09:00'); if(isNaN(d)) return ''; const m=Math.round((Date.now()-d)/60000); return m<1?'방금':m<60?`${m}분 전`:m<1440?`${Math.round(m/60)}시간 전`:`${d.getMonth()+1}/${d.getDate()}`; };
 async function sgImg_(fid){ if(SG_IMG_[fid]) return SG_IMG_[fid]; const r=await apiPost('getSuggestPhoto',{user:state.user, fileId:fid}); if(r&&r.ok){ SG_IMG_[fid]='data:image/jpeg;base64,'+r.data; return SG_IMG_[fid]; } return ''; }
 function sgRender_(loading){
