@@ -1004,6 +1004,9 @@
   .gm-ai input{margin-top:3px; width:18px; height:18px; flex:none;}
   .gm-ex{margin:0 0 10px; padding:8px 10px; border-radius:8px; background:#EAF4EE; color:#24563b; font-size:12.5px; line-height:1.5;}
   .gm-ex.off{background:#FFF6E5; color:#7a5a12;}
+  .per-chips{display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;}
+  .per-chips .chip{height:32px; padding:0 12px; border-radius:999px; border:1px solid #d9d3c8; background:#fff; font-size:13px; font-weight:700; color:#4a453e; cursor:pointer;}
+  .per-chips .chip.on{background:var(--navy,#1d2a44); color:#fff; border-color:transparent;}
   .gm-send{display:block; width:calc(100% - 24px); margin:6px 12px 12px; height:40px; border-radius:10px; border:1.5px dashed #2f7a52; background:#F2FAF5; color:#24563b; font-weight:800; font-size:14px; cursor:pointer;}
   .gm-send:disabled{opacity:.6;}
   .ai-refresh svg{width:16px; height:16px;}
@@ -7810,7 +7813,7 @@ function renderWeeks(){
     return `<div class="week${wi===cw?' now':''}${wi<cw?' past':''}" id="wk${wi}"><button type="button" class="week-h" data-w="${wi}" aria-expanded="${open}"><span class="wn">${w.no}주</span><span>${wi===cw?'<span class="now-pill">이번 주</span>':''}<span class="ph ${w.cls}">${w.phase}</span><div class="mono wd">${mdd(mon)}~${mdd(sun)}</div></span><span class="km">계획 ${plan.toFixed(0)}km<br>완료 <b>${done.toFixed(1)}</b>km</span></button>
       <div class="wbar"><i style="width:${plan?Math.min(100,done/plan*100):0}%"></i></div>
       ${open?`<div class="daylist">${w.days.filter(d=>d.type!=='none').map((d,_)=>{ const di=w.days.indexOf(d), dt=new Date(d.date);
-        return `<div class="day ${d.type}${d.done?' done':''}${d.date===t?' today':''}"><div class="dt"><b>${DOW[dow0(dt)]}</b>${mdd(dt)}</div><div style="min-width:0"><div class="tt">${d.type!=='rest'?`<span class="tag ${d.type}">${{easy:'조깅',point:'포인트',long:'롱런',race:'대회'}[d.type]}</span>`:''}${esc(d.title)}</div><div class="ds">${esc(withKmh(d.desc))}${d.done&&d.actKm?` · <b style="color:var(--green)">${d.actKm}km${d.actMin?` ${d.actMin}분`:''}</b>`:''}</div></div>
+        return `<div class="day ${d.type}${d.done?' done':''}${d.date===t?' today':''}"><div class="dt"><b>${DOW[dow0(dt)]}</b>${mdd(dt)}</div><div style="min-width:0"><div class="tt">${d.type!=='rest'?`<span class="tag ${d.type}">${{easy:'조깅',point:'포인트',long:'롱런',race:'대회'}[d.type]}</span>`:''}${esc(d.title)}</div><div class="ds">${esc(withKmh(d.desc))}${d.done&&d.actKm?` · <b style="color:var(--green)">${d.actKm}km${durSec_(d)?` ${fmtDur_(durSec_(d))}`:''}</b>`:''}</div></div>
           <div class="dact">${d.type!=='rest'?`<button type="button" class="ck${d.done?' on':''}" data-w="${wi}" data-d="${di}" aria-label="완료 표시">✓</button>`:''}${d.type!=='race'?`<button type="button" class="ed" data-w="${wi}" data-d="${di}" aria-label="고치기">✎</button>`:''}</div></div>`; }).join('')}
         ${gmOn && w.days.some(d=>d.date>=t && gmSendable_(d) && !d.done) ? `<button type="button" class="gm-send" data-gw="${wi}">⌚ 이 주 훈련 워치로 보내기${w.days.some(d=>d.gmSent)?' · 보냄':''}</button>`:''}</div>`:''}</div>`; }).join('');
 }
@@ -7827,17 +7830,25 @@ $('toNow').onclick=()=>{ const i=curWeekIdx(); openWeeks.add(i); renderWeeks(); 
 function sheet(html, onReady){ $('sheet').innerHTML=html; $('sheetBg').hidden=false; onReady&&onReady(); }
 function closeSheet(){ $('sheetBg').hidden=true; $('sheet').innerHTML=''; }
 $('sheetBg').addEventListener('click',e=>{ if(e.target===$('sheetBg')) closeSheet(); });
+// 걸린 시간: 초 단위(actSec)로 저장, 예전 분 단위(actMin)도 읽음. 입력은 숫자만 쳐도 ':'가 자동으로 들어감 (4532 → 45:32, 14532 → 1:45:32)
+function durSec_(d){ return d ? (+d.actSec || (+d.actMin||0)*60 || +d.sec || (+d.min||0)*60) : 0; }
+function fmtDur_(sec){ sec=Math.round(+sec||0); if(!sec) return ''; const h=Math.floor(sec/3600), m=Math.floor(sec%3600/60), x=sec%60, p=n=>String(n).padStart(2,'0'); return h?`${h}:${p(m)}:${p(x)}`:`${m}:${p(x)}`; }
+function durDigitsFmt_(v){ const dg=String(v).replace(/\D/g,'').replace(/^0+(?=\d{3})/,'').slice(0,6); if(dg.length<=2) return dg; const s2=dg.slice(-2), rest=dg.slice(0,-2); if(rest.length<=2) return `${rest}:${s2}`; return `${rest.slice(0,-2)}:${rest.slice(-2)}:${s2}`; }
+function parseDur_(v){ const t=String(v||'').trim(); if(!t) return 0; const parts=t.split(':').map(x=>parseInt(x,10)||0);
+  if(parts.length===1) return parts[0]*60;   // 숫자 두 자리 이하만 치면 '분'
+  if(parts.length===2) return parts[0]*60+parts[1]; return parts[0]*3600+parts[1]*60+parts[2]; }
+function bindDurInput_(el){ el.addEventListener('input',()=>{ const end=el.selectionStart===el.value.length; el.value=durDigitsFmt_(el.value); if(end) el.setSelectionRange(el.value.length, el.value.length); }); }
 function openDone(wi,di){ const d=P.weeks[wi].days[di], z=zones(), estMin=Math.round(d.km*(d.type==='easy'||d.type==='long'?z.easy:z.mp)/60);
   // 이미 완료한 날이면 입력해 둔 실제 거리·시간·메모를 그대로 보여줌
-  const km = d.done ? (d.actKm ?? d.km) : d.km, mn = d.done ? (d.actMin || '') : estMin;
+  const km = d.done ? (d.actKm ?? d.km) : d.km, mn = d.done ? fmtDur_(durSec_(d)) : fmtDur_(estMin*60);
   sheet(`<h3>${DOW[dow0(new Date(d.date))]}요일 ${esc(d.title)} ${d.done?'기록':'완료'}</h3>
     ${d.desc?`<div class="sub" style="margin:-4px 0 10px; white-space:pre-line">${esc(withKmh(d.desc))}</div>`:''}
-    <div class="row2"><div class="field"><label class="lb" for="dKm">실제 거리 (km)</label><input class="in" type="number" step="0.1" id="dKm" value="${km||''}"></div><div class="field"><label class="lb" for="dMin">걸린 시간 (분)</label><input class="in" type="number" id="dMin" value="${mn||''}"></div></div>
+    <div class="row2"><div class="field"><label class="lb" for="dKm">실제 거리 (km)</label><input class="in" type="number" step="0.1" id="dKm" value="${km||''}"></div><div class="field"><label class="lb" for="dMin">걸린 시간 (분:초)</label><input class="in mono" type="text" inputmode="numeric" id="dMin" placeholder="예: 4532 → 45:32" value="${mn||''}"></div></div>
     <div class="field"><label class="lb" for="dNote">메모</label><input class="in" id="dNote" placeholder="컨디션, 날씨 등" value="${esc(d.note||'')}"></div>
     <div class="acts">${d.done?'<button class="btn" type="button" id="sUndo" style="margin-right:auto;color:var(--clay)">완료 취소</button>':''}<button class="btn" type="button" id="sCancel">닫기</button><button class="btn pri" type="button" id="sOk">${d.done?'저장':'완료'}</button></div>`,()=>{
-    $('sCancel').onclick=closeSheet;
+    $('sCancel').onclick=closeSheet; bindDurInput_($('dMin'));
     const u=$('sUndo'); if(u) u.onclick=()=>{ d.done=false; save(); closeSheet(); renderWeeks(); toast('완료를 취소했어요 · 입력한 기록은 남겨 둘게요'); };
-    $('sOk').onclick=()=>{ d.done=true; d.actKm=parseFloat($('dKm').value)||d.km; d.actMin=parseInt($('dMin').value)||0; d.note=$('dNote').value.trim(); save(); closeSheet(); renderWeeks(); }; }); }
+    $('sOk').onclick=()=>{ d.done=true; d.actKm=parseFloat($('dKm').value)||d.km; d.actSec=parseDur_($('dMin').value); d.actMin=Math.round(d.actSec/60); d.note=$('dNote').value.trim(); save(); closeSheet(); renderWeeks(); }; }); }
 function openEdit(wi,di){ const w=P.weeks[wi], d=w.days[di];
   sheet(`<h3>${w.no}주차 ${DOW[di]}요일 고치기</h3>
     <div class="row2"><div class="field"><label class="lb" for="eType">종류</label><select class="in" id="eType">${[['rest','휴식'],['easy','조깅'],['point','포인트 훈련'],['long','롱런']].map(([v,l])=>`<option value="${v}" ${d.type===v?'selected':''}>${l}</option>`).join('')}</select></div><div class="field"><label class="lb" for="eKm">거리 (km)</label><input class="in" type="number" step="0.5" id="eKm" value="${d.km}"></div></div>
@@ -7890,15 +7901,15 @@ function renderLog(){
   let plan=0, act=0, ses=0, done=0, min=0, minKm=0; const rows=[], bars=[];
   const extra=Array.isArray(P.extra)?P.extra:[];
   P.weeks.forEach(w=>{ let wp=0, wa=0; const end=ymd(addD(new Date(w.mon),6));
-    w.days.forEach(d=>{ if(d.type==='rest'||d.type==='none') return; ses++; wp+=+d.km||0; if(d.done){ done++; const k=+d.actKm||+d.km||0; wa+=k; if(d.actMin){ min+=d.actMin; minKm+=k; } rows.push({w,d,k}); } });
-    extra.filter(x=>x.date>=w.mon && x.date<=end).forEach(x=>{ const k=+x.km||0; wa+=k; if(x.min){ min+=x.min; minKm+=k; } rows.push({w,d:{date:x.date, title:'추가 러닝 · '+x.title, note:x.note, actMin:x.min}, k}); });
+    w.days.forEach(d=>{ if(d.type==='rest'||d.type==='none') return; ses++; wp+=+d.km||0; if(d.done){ done++; const k=+d.actKm||+d.km||0; wa+=k; const sc=durSec_(d); if(sc){ min+=sc/60; minKm+=k; } rows.push({w,d,k}); } });
+    extra.filter(x=>x.date>=w.mon && x.date<=end).forEach(x=>{ const k=+x.km||0, sc=durSec_(x); wa+=k; if(sc){ min+=sc/60; minKm+=k; } rows.push({w,d:{date:x.date, title:'추가 러닝 · '+x.title, note:x.note, actSec:sc}, k}); });
     plan+=wp; act+=wa; bars.push({no:w.no,wp,wa}); });
   rows.sort((a,b)=>String(a.d.date).localeCompare(String(b.d.date)));
   renderGmBar_('log');
   $('logTiles').innerHTML=[['계획 거리',plan.toFixed(0),'km'],['실제 거리',act.toFixed(1),'km'],['이행률',ses?Math.round(done/ses*100):0,`% · ${done}/${ses}`],['평균 페이스',minKm?fmtP(min*60/minKm):'—',minKm?`/km · 시속 ${kmh(min*60/minKm)}`:'']].map(([k,v,u])=>`<div class="tile"><div class="k">${k}</div><div class="v">${v}<small> ${u}</small></div></div>`).join('');
   const mx=Math.max(10,...bars.map(b=>Math.max(b.wp,b.wa)));
   $('logBars').innerHTML=bars.map(b=>`<div class="bar-r"><b>${b.no}주</b><div class="bar"><i class="p" style="width:${b.wp/mx*100}%"></i><i class="a" style="width:${b.wa/mx*100}%"></i></div><span>${b.wa.toFixed(1)}/${b.wp.toFixed(0)}km</span></div>`).join('');
-  $('logList').innerHTML=rows.length?`<table class="sp"><thead><tr><th>날짜</th><th>훈련</th><th>거리</th><th>페이스</th></tr></thead><tbody>${rows.reverse().map(({d,k})=>`<tr><td class="m">${mdd(new Date(d.date))}</td><td>${esc(d.title)}${d.note?`<div class="tip" style="font-size:11px;color:var(--sub)">${esc(d.note)}</div>`:''}</td><td class="m">${k}km</td><td class="m">${d.actMin&&k?`${fmtP(d.actMin*60/k)}<div class="kh">${kmh(d.actMin*60/k)}</div>`:'—'}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">주간 계획에서 ✓ 를 누르면 여기에 쌓여요</div>';
+  $('logList').innerHTML=rows.length?`<table class="sp"><thead><tr><th>날짜</th><th>훈련</th><th>거리</th><th>페이스</th></tr></thead><tbody>${rows.reverse().map(({d,k})=>`<tr><td class="m">${mdd(new Date(d.date))}</td><td>${esc(d.title)}${d.note?`<div class="tip" style="font-size:11px;color:var(--sub)">${esc(d.note)}</div>`:''}</td><td class="m">${k}km</td><td class="m">${durSec_(d)&&k?`${fmtP(durSec_(d)/k)}<div class="kh">${kmh(durSec_(d)/k)}</div>`:'—'}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">주간 계획에서 ✓ 를 누르면 여기에 쌓여요</div>';
 }
 
 // ===================== 제미나이 (회원 각자 키, 이 기기에만 저장) =====================
@@ -7920,20 +7931,28 @@ function renderAiState(){ const k=gemKey(), left=adminLeft();
 $('setAiKeyBtn').onclick=openKeySheet;
 // 내 AI(ChatGPT·Claude·Gemini 앱 등)로 보낼 글: 목표·기록·주간 계획·가민 상세까지 한 번에 복사하거나 공유
 $('aiExport').onclick=()=>{
-  const gm=(state.garmin||[]).includes(ME), text=aiPrompt(gm, true);
-  const since=ymd(addD(new Date(TODAY),-28)), nDet=Object.keys(P.gmDetails||{}).filter(k=>k>=since).length;
-  const nRun=P.weeks.reduce((n,w)=>n+w.days.filter(d=>d.garminId).length,0)+((P.extra||[]).length);
-  const gmLine = !gm ? '<div class="gm-ex off">⌚ 가민이 연결돼 있지 않아 가민 기록은 빠져요. 설정 탭에서 연결할 수 있어요.</div>'
-    : nDet ? `<div class="gm-ex">⌚ 가민 상세 ${nDet}회 포함 (최근 4주 · 1km 구간·심박 드리프트·심박 구간)</div>`
-    : `<div class="gm-ex off">⌚ 아직 들어온 가민 상세 기록이 없어요${nRun?` (가민 러닝 ${nRun}회는 요약만 포함)`:''}. 가민을 연결한 뒤 달린 러닝부터 자동으로 들어와 여기에 포함돼요.</div>`;
+  const gm=(state.garmin||[]).includes(ME);
+  const PER=[[14,'2주'],[28,'4주'],[56,'8주'],[84,'12주'],[9999,'계획 전체']];
+  let days=(()=>{ try{ return +localStorage.getItem('sio-aiexp-days')||28; }catch(e){ return 28; } })();
+  const build=()=>{
+    const text=aiPrompt(gm, true, days), since=ymd(addD(new Date(TODAY),-days));
+    const nDet=Object.keys(P.gmDetails||{}).filter(k=>k>=since).length;
+    $('aiExTxt').value=text;
+    $('aiExGm').innerHTML = !gm ? '' : nDet ? `<div class="gm-ex">⌚ 가민 상세 ${nDet}회 포함 (1km 구간·심박 드리프트·심박 구간)</div>` : '<div class="gm-ex off">⌚ 이 기간에 들어온 가민 상세 기록이 아직 없어요. 가민을 연결한 뒤 달린 러닝부터 포함돼요.</div>';
+    $('aiExPer').querySelectorAll('[data-d]').forEach(b=>b.classList.toggle('on',+b.dataset.d===days));
+    return text;
+  };
   sheet(`<div class="sheet-h"><h3>내 AI로 내보내기</h3><button class="x" type="button" id="sX" aria-label="닫기">✕</button></div>
     <p class="sub" style="margin:0 0 10px; line-height:1.6">목표, 기록, 주간 계획${gm?', 가민 러닝 상세':''}를 한 번에 정리했어요. 복사해서 ChatGPT·Claude·Gemini 같은 AI에 붙여 넣거나, 공유로 AI 앱에 바로 보내세요. 보낸 내용은 그 AI 서비스의 정책을 따라요.</p>
-    ${gmLine}
-    <textarea class="in" id="aiExTxt" readonly style="width:100%; height:220px; font-size:12px; line-height:1.5">${esc(text)}</textarea>
+    <div class="lb" style="margin-bottom:6px">분석 기간</div>
+    <div class="per-chips" id="aiExPer">${PER.map(([d,l])=>`<button type="button" class="chip" data-d="${d}">${l}</button>`).join('')}</div>
+    <div id="aiExGm"></div>
+    <textarea class="in" id="aiExTxt" readonly style="width:100%; height:200px; font-size:12px; line-height:1.5"></textarea>
     <div class="acts" style="margin-top:10px"><button class="btn" type="button" id="aiExCopy">복사</button>${navigator.share?'<button class="btn pri" type="button" id="aiExShare">공유</button>':''}</div>`,()=>{
-    $('sX').onclick=closeSheet;
-    $('aiExCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(text); toast('복사했어요. AI 앱에 붙여 넣으세요'); }catch(e){ const t=$('aiExTxt'); t.focus(); t.select(); document.execCommand('copy'); toast('복사했어요'); } };
-    const sh=$('aiExShare'); if(sh) sh.onclick=async()=>{ try{ await navigator.share({title:'내 러닝 훈련 분석 요청', text}); }catch(e){} };
+    $('sX').onclick=closeSheet; build();
+    $('aiExPer').onclick=e=>{ const b=e.target.closest('[data-d]'); if(!b) return; days=+b.dataset.d; try{ localStorage.setItem('sio-aiexp-days',days); }catch(_){} build(); };
+    $('aiExCopy').onclick=async()=>{ const text=$('aiExTxt').value; try{ await navigator.clipboard.writeText(text); toast('복사했어요. AI 앱에 붙여 넣으세요'); }catch(e){ const t=$('aiExTxt'); t.focus(); t.select(); document.execCommand('copy'); toast('복사했어요'); } };
+    const sh=$('aiExShare'); if(sh) sh.onclick=async()=>{ try{ await navigator.share({title:'내 러닝 훈련 분석 요청', text:$('aiExTxt').value}); }catch(e){} };
   });
 };
 $('gmAiOn').onchange=e=>{ P.gmAi={on:e.target.checked, at:new Date().toISOString()}; save(); toast(e.target.checked?'가민 기록을 AI 코칭에 함께 쓰기로 했어요 (관리자 키로 분석할 때만)':'이제 가민 기록은 AI로 보내지 않아요'); };
@@ -7976,13 +7995,15 @@ async function gemini(prompt, key, model, json=true, retried=false){
 // 가민 기록은 회원이 동의(P.gmAi.on)하고 '관리자 키(유료 등급, 학습에 안 쓰임)'로 보낼 때만 AI에 넣음. 아니면 완료 여부만
 window.tpAiPrompt_=(g)=>aiPrompt(g);
 window.tpForceAiChange_=()=>{ if(P&&P.ai) P.ai.hash=''; };
-function aiPrompt(useGarmin, forExport){
+function aiPrompt(useGarmin, forExport, days){
+  const win=days||28, cap=forExport?500:28;
   const tg=P.target, z=zones(), recs=REC_KINDS.map(x=>({lab:x.lab,...P.recs[x.k]})).filter(r=>r.sec);
   const recent=MY_RECORDS.slice(0,10).map(r=>`${r.date} ${r.raceName} ${r.event} ${r.result}`).join('\n');
-  const wk=P.weeks.map(w=>`${w.no}주(${w.mon}~, ${w.phase}): `+w.days.filter(d=>d.type!=='none').map(d=>`${DOW[dow0(new Date(d.date))]} ${d.type==='rest'?'휴식':d.title}${d.done?(d.garminId&&!useGarmin?' [완료]':` [완료 ${d.actKm}km${d.actMin?' '+d.actMin+'분':''}${d.garminId&&d.note?' '+String(d.note).replace('⌚ 가민 · ',''):''}]`):''}`).join(', ')).join('\n');
-  const since=ymd(addD(new Date(TODAY),-28)), dets=useGarmin && P.gmDetails ? Object.keys(P.gmDetails).filter(k=>k>=since).sort().slice(-28) : [];
-  const dx=dets.length ? `\n[최근 4주 러닝 상세 (가민, 구간은 페이스/평균심박. 심박 드리프트=전반 대비 후반 효율 저하 %, 5% 넘으면 유산소 기반 부족 신호. 심박구간 Z1~Z5=최고심박의 70/80/87/93% 기준)]\n${dets.map(k=>`${k} ${P.gmDetails[k]}`).join('\n')}` : '';
-  const ex=useGarmin && Array.isArray(P.extra) && P.extra.length ? `\n[계획 밖 추가 러닝 (가민)]\n${P.extra.slice(-20).map(x=>`${x.date} ${x.km}km ${x.min}분 ${String(x.note||'').replace('⌚ 가민 · ','')}`).join('\n')}` : '';
+  const wk=P.weeks.map(w=>`${w.no}주(${w.mon}~, ${w.phase}): `+w.days.filter(d=>d.type!=='none').map(d=>`${DOW[dow0(new Date(d.date))]} ${d.type==='rest'?'휴식':d.title}${d.done?(d.garminId&&!useGarmin?' [완료]':` [완료 ${d.actKm}km${durSec_(d)?' '+fmtDur_(durSec_(d)):''}${d.garminId&&d.note?' '+String(d.note).replace('⌚ 가민 · ',''):''}]`):''}`).join(', ')).join('\n');
+  const since=ymd(addD(new Date(TODAY),-win)), dets=useGarmin && P.gmDetails ? Object.keys(P.gmDetails).filter(k=>k>=since).sort().slice(-cap) : [];
+  const wkTxt = win>=9999 ? '계획 전체' : win%7===0 ? `최근 ${win/7}주` : `최근 ${win}일`;
+  const dx=dets.length ? `\n[${wkTxt} 러닝 상세 (가민, 구간은 페이스/평균심박. 심박 드리프트=전반 대비 후반 효율 저하 %, 5% 넘으면 유산소 기반 부족 신호. 심박구간 Z1~Z5=최고심박의 70/80/87/93% 기준)]\n${dets.map(k=>`${k} ${P.gmDetails[k]}`).join('\n')}` : '';
+  const ex=useGarmin && Array.isArray(P.extra) && P.extra.length ? `\n[계획 밖 추가 러닝 (가민)]\n${P.extra.filter(x=>forExport?x.date>=since:true).slice(forExport?-cap:-20).map(x=>`${x.date} ${x.km}km ${fmtDur_(durSec_(x))} ${String(x.note||'').replace('⌚ 가민 · ','')}`).join('\n')}` : '';
   return `너는 한국 러닝 크루의 마라톤 코치야. 아래 러너의 정보를 보고 한국어로, 짧고 구체적으로 답해.
 [목표] ${tg.name} / ${tg.date} / ${tg.event} ${tg.dist}km / 오늘 ${ymd(TODAY)} / 목표 기록 ${fmtT(P.goalSec)} (평균 ${fmtP(z.mp)}/km)
 [한 달 평균 거리] ${P.monthlyKm}km
@@ -8305,21 +8326,21 @@ window.tpApplyGarmin=async function(runs){
   plan.gmDetails=plan.gmDetails&&typeof plan.gmDetails==='object'?plan.gmDetails:{};
   Object.keys(byDate).forEach(date=>{ const best=byDate[date].filter(a=>a.detail).sort((a,b)=>b.km-a.km)[0]; if(!best) return;
     const txt=gmDetailText_(best); if(txt && plan.gmDetails[date]!==txt){ plan.gmDetails[date]=txt; n++; } });
-  { const ks=Object.keys(plan.gmDetails).sort(); ks.slice(0,Math.max(0,ks.length-60)).forEach(k=>delete plan.gmDetails[k]); }
+  { const ks=Object.keys(plan.gmDetails).sort(); ks.slice(0,Math.max(0,ks.length-200)).forEach(k=>delete plan.gmDetails[k]); }
   Object.keys(byDate).forEach(date=>{
     if(first && date<first || date>last) return;
-    const list=byDate[date], ids=list.map(a=>a.id).sort().join(','), km=Math.round(list.reduce((t,a)=>t+a.km,0)*10)/10, min=Math.round(list.reduce((t,a)=>t+a.sec,0)/60);
+    const list=byDate[date], ids=list.map(a=>a.id).sort().join(','), km=Math.round(list.reduce((t,a)=>t+a.km,0)*10)/10, sec=Math.round(list.reduce((t,a)=>t+a.sec,0)), min=Math.round(sec/60);
     const hr=Math.round(list.reduce((t,a)=>t+a.hr*a.sec,0)/Math.max(1,list.reduce((t,a)=>t+(a.hr?a.sec:0),0)))||0, cad=Math.max(0,...list.map(a=>a.cad||0));
     const note=`⌚ 가민${hr?` · 평균 심박 ${hr}`:''}${cad?` · 케이던스 ${cad}`:''}`;
     let day=null; plan.weeks.forEach(w=>w.days.forEach(d=>{ if(d.date===date && d.type!=='rest' && d.type!=='none' && d.type!=='race') day=d; }));
     if(day){
       if(day.done && !day.garminId) return;            // 직접 입력한 기록은 건드리지 않음
       if(day.garminId===ids) return;
-      Object.assign(day,{done:true, actKm:km, actMin:min, note: day.note && !String(day.note).startsWith('⌚') ? day.note : note, garminId:ids}); n++;
+      Object.assign(day,{done:true, actKm:km, actMin:min, actSec:sec, note: day.note && !String(day.note).startsWith('⌚') ? day.note : note, garminId:ids}); n++;
     }else{
       const ex=plan.extra.find(x=>x.date===date);
       if(ex && ex.garminId===ids) return;
-      const row={date, km, min, note, garminId:ids, title:list.map(a=>a.name).filter(Boolean)[0]||'추가 러닝'};
+      const row={date, km, min, sec, note, garminId:ids, title:list.map(a=>a.name).filter(Boolean)[0]||'추가 러닝'};
       if(ex) Object.assign(ex,row); else plan.extra.push(row); n++;
     }
   });
