@@ -276,6 +276,33 @@
 
   /* 회원 관리 */
   .mm-add{display:flex; gap:8px; margin-bottom:10px;}
+  /* 앱 관리 */
+  #adminOverlay .modal{max-width:560px;}
+  .adm h2{margin:0 0 4px;}
+  .adm-menu{display:grid; gap:10px; margin-top:14px;}
+  .adm-menu button{display:flex; align-items:center; gap:14px; text-align:left; padding:16px; border-radius:14px; border:1px solid #e6e1d8; background:#fff; cursor:pointer; font:inherit;}
+  .adm-menu .ic{font-size:26px; width:40px; text-align:center;}
+  .adm-menu b{display:block; font-size:16px;} .adm-menu small{color:#7a7368; font-size:12.5px; line-height:1.45;}
+  .adm-back{border:0; background:none; color:#6b6458; font:inherit; font-size:14px; padding:0; margin-bottom:6px; cursor:pointer;}
+  .adm-row{display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:8px 0 12px;}
+  .adm-row select{height:34px; border-radius:8px; border:1px solid #d9d3c8; padding:0 8px; font:inherit;}
+  .adm-tog{display:inline-flex; align-items:center; gap:6px; font-size:13px; color:#4a453e;}
+  .adm-sec{margin:16px 0 4px; font-size:15px; font-weight:800;}
+  .adm-tiles{display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr)); gap:8px;}
+  .adm-tile{background:#f6f4ef; border-radius:12px; padding:10px 12px;}
+  .adm-tile .k{font-size:12px; color:#7a7368;} .adm-tile .v{font-size:20px; font-weight:800; margin-top:2px; font-family:var(--f-mono,monospace);} .adm-tile .s{font-size:11.5px; color:#8a8378;}
+  .adm-bars{display:grid; gap:6px;}
+  .adm-bar{display:grid; grid-template-columns:minmax(64px,34%) 1fr auto; gap:8px; align-items:center; font-size:13px;}
+  .adm-bar .n{overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+  .adm-bar .t{height:12px; border-radius:6px; background:#efebe4; overflow:hidden;} .adm-bar .t i{display:block; height:100%; background:#2f6fd6; border-radius:6px;}
+  .adm-bar.me .t i{background:#d9472b;} .adm-bar .c{font-family:var(--f-mono,monospace); font-size:12.5px; color:#4a453e; min-width:44px; text-align:right;}
+  .adm-cols{display:flex; align-items:flex-end; gap:3px; height:120px; padding:6px 0; border-bottom:1px solid #e6e1d8;}
+  .adm-cols div{flex:1; background:#2f6fd6; border-radius:3px 3px 0 0; min-height:2px; position:relative;}
+  .adm-cols div.today{background:#d9472b;}
+  .adm-axis{display:flex; justify-content:space-between; font-size:11px; color:#8a8378; margin-top:4px;}
+  .adm-empty{color:#8a8378; font-size:13px; padding:8px 0;}
+  .adm-note{font-size:12px; color:#8a8378; line-height:1.5; margin-top:8px;}
+
   .mm-add input{flex:1; min-width:0; padding:11px 12px; border-radius:9px; border:1.5px solid var(--mist); font-size:15px; font-family:'Pretendard',sans-serif; background:#fff;}
   .mm-add input:focus, .mm-search:focus{outline:none; border-color:var(--clay);}
   .mm-add button{flex:0 0 auto; padding:0 16px; border:none; border-radius:9px; background:var(--clay); color:#fff; font-size:14px; font-weight:700; cursor:pointer;}
@@ -1122,7 +1149,7 @@
         <div class="name" id="whoName">-</div>
       </div>
       <button class="admin-add-btn" id="adminAddRaceBtn" type="button" style="display:none;">➕ 대회 추가</button>
-      <button class="master-btn" id="memberMgrBtn" type="button" style="display:none;">👥 회원 관리</button>
+      <button class="master-btn" id="memberMgrBtn" type="button" style="display:none;">🛠 앱 관리</button>
       <button class="bell-ic" id="alertBtn" type="button" aria-label="신청 알림" title="신청 알림"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 2.6a4.6 4.6 0 0 0-4.6 4.6v2.9L4 12.8V14h12v-1.2l-1.4-2.7V7.2A4.6 4.6 0 0 0 10 2.6Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M8.2 16a1.9 1.9 0 0 0 3.6 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
       <button class="share-ic" id="shareViewBtn" type="button" aria-label="지금 화면 주소 공유" title="지금 화면 주소 공유"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 12.5V3M6.5 6.2 10 2.8l3.5 3.4M5 9.5H4.2A1.2 1.2 0 0 0 3 10.7v5.1A1.2 1.2 0 0 0 4.2 17h11.6a1.2 1.2 0 0 0 1.2-1.2v-5.1a1.2 1.2 0 0 0-1.2-1.2H15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <button class="logout" id="logoutBtn">로그아웃</button>
@@ -1838,6 +1865,13 @@
   </div>
 </div>
 
+<!-- 앱 관리 (관리자) -->
+<div class="overlay" id="adminOverlay">
+  <div class="modal modal-wrap adm">
+    <button class="modal-close" data-close="adminOverlay">✕</button>
+    <div id="admBody"></div>
+  </div>
+</div>
 <!-- 회원 관리 모달 (관리자·마스터) -->
 <div class="overlay" id="memberMgrOverlay">
   <div class="modal modal-wrap">
@@ -2367,7 +2401,7 @@ async function loadAll(background){
     if(state.user){
       updateAdminUI();
       renderMine(); renderRaces();
-      garminAutoSync_();
+      garminAutoSync_(); trackVisit_();
       // 대회 상세(참가자 목록)가 열려 있으면 양도·대참 상태가 바뀐 것도 바로 보이게 함
       const ro = document.getElementById('raceOverlay');
       if(state.activeRace && ro && ro.classList.contains('show') && document.getElementById('participantEditPanel').style.display==='none' && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('.solo-memo'))){
@@ -2496,7 +2530,7 @@ function applyDeepLink_(){
 }
 window.addEventListener('hashchange', ()=>{ if(location.hash.length>1){ PENDING_LINK_=location.hash.slice(1); if(state.user && document.getElementById('shell').style.display!=='none') applyDeepLink_(); } });
 
-function enterApp(){
+function enterApp(){ setTimeout(()=>{ try{ trackVisit_(); }catch(e){} },0);
   document.getElementById('splash').style.display = 'none';
   document.getElementById('shell').style.display = 'flex';
   document.getElementById('whoName').textContent = state.user;
@@ -4519,6 +4553,122 @@ async function garminFillRaceRecords_(runs){
   if(done.length) renderMine();
   return done;
 }
+
+// ===== 사용 통계 모으기 (관리자 통계용): 접속·기능·검색어를 폰에 모았다가 2분마다 한 번에 보냄 =====
+const STQ_='sio-stat-q', STSEEN_='sio-stat-seen';
+function stQ_(){ try{ return JSON.parse(localStorage.getItem(STQ_)||'null')||{name:'',days:{}}; }catch(e){ return {name:'',days:{}}; } }
+function stSave_(q){ try{ localStorage.setItem(STQ_, JSON.stringify(q)); }catch(e){} }
+function stDay_(){ return ymdLocal_(new Date()); }
+function stAdd_(fn){ if(!state.user) return; let q=stQ_(); if(q.name && q.name!==state.user){ stFlush_(); q={name:'',days:{}}; } q.name=state.user; const d=stDay_(); const D=q.days[d]=q.days[d]||{visit:0,feat:{},search:{}}; fn(D); stSave_(q); }
+function track_(key){ if(!key) return; stAdd_(D=>{ D.feat[key]=(D.feat[key]||0)+1; }); }
+window.track_=track_;
+function trackVisit_(){ if(!state.user) return; let last=0; try{ last=+localStorage.getItem(STSEEN_)||0; }catch(e){}
+  if(Date.now()-last>30*60000) stAdd_(D=>{ D.visit=(D.visit||0)+1; });
+  try{ localStorage.setItem(STSEEN_, String(Date.now())); }catch(e){} }
+const ST_SEARCHED_=new Set();
+function trackSearch_(t){ t=String(t||'').trim(); if(t.length<2 || ST_SEARCHED_.has(t)) return; ST_SEARCHED_.add(t); stAdd_(D=>{ D.search[t]=(D.search[t]||0)+1; }); }
+let stBusy_=false;
+async function stFlush_(){ const q=stQ_(); if(stBusy_ || !q.name || !Object.keys(q.days).length) return; stBusy_=true;
+  stSave_({name:q.name, days:{}});
+  try{ const r=await apiPost('track',{name:q.name, days:q.days}); if(!r||!r.ok){ const cur=stQ_(); Object.keys(q.days).forEach(d=>{ if(!cur.days[d]) cur.days[d]=q.days[d]; }); cur.name=cur.name||q.name; stSave_(cur); } }
+  catch(e){} finally{ stBusy_=false; } }
+setInterval(stFlush_, 120000);
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden'){ try{ localStorage.setItem(STSEEN_, String(Date.now())); }catch(e){} stFlush_(); } else trackVisit_(); });
+// 어떤 버튼을 눌렀는지 (이름 없이 기능별 합계로만 보여 줌)
+const TRACK_MAP_=[
+  ['#calcFab','계산기'],['#shareAppBtn','앱 공유'],['#ctaJoinBtn','참가 대회 등록'],['#adminAddRaceBtn','대회 추가'],
+  ['#mineSubTabToggle [data-subtab="list"]','참가 정보'],['#mineSubTabToggle [data-subtab="chart"]','기록 보기(내 기록)'],['#mineSubTabToggle [data-subtab="plan"]','훈련 계획'],
+  ['.tab-btn[data-tab="mine"]','내 대회 탭'],['.tab-btn[data-tab="races"]','대회 전체 탭'],
+  ['#raceRecordBtn','대회 기록 조회'],['#raceCourseUploadBtn','코스 등록'],['[data-bell]','신청 알림 종'],['#raceBellBtn','신청 알림 종'],
+  ['#applyAiBtn','신청 정보 AI 찾기'],['#rfAutoFillBtn','대회 AI 가져오기'],['#aiExport','AI 내보내기'],['.gm-send','워치로 보내기'],
+  ['[data-gm="sync"]','가민 동기화'],['[data-gm="connect"]','가민 연결'],['#copyMd','계획 글로 복사']
+];
+document.addEventListener('click',e=>{ try{
+  for(const [sel,lab] of TRACK_MAP_){ if(e.target.closest(sel)){ track_(lab); return; } }
+  const pt=e.target.closest('#pTabs [data-t]'); if(pt){ track_('훈련 계획·'+pt.textContent.trim()); return; }
+  const ag=e.target.closest('.ai-go[data-ai]'); if(ag){ track_('AI '+((AI_KINDS_LABEL_||{})[ag.dataset.ai]||ag.dataset.ai)); return; }
+}catch(_){} }, true);
+const AI_KINDS_LABEL_={total:'종합 분석', goal:'목표 분석', plan:'계획 분석', exec:'실시 분석'};
+['mineSearchInput','racesSearchInput'].forEach(id=>{ const el=document.getElementById(id); if(!el) return; let tm;
+  el.addEventListener('input',()=>{ clearTimeout(tm); tm=setTimeout(()=>trackSearch_(el.value),2000); });
+  el.addEventListener('change',()=>{ clearTimeout(tm); trackSearch_(el.value); }); });
+
+// ===== 앱 관리 (관리자): 회원 관리 · 통계 분석 · AI 사용량 =====
+let ADM_={view:'menu', year:'', noAdmin:false, data:null};
+const KRW_=1400;
+function admOpen_(view){ ADM_.view=view||'menu'; open_('adminOverlay'); admRender_(); if(view!=='menu') admLoad_(); }
+async function admLoad_(){ $id_('admBody').insertAdjacentHTML('beforeend','<div class="adm-empty" id="admLoading">불러오는 중…</div>');
+  const r=await apiPost('adminStats',{user:state.user, year:ADM_.year}); ADM_.data=r&&r.ok?r:{ok:false,error:(r&&r.error)||'불러오지 못했어요'}; if(r&&r.ok&&!ADM_.year) ADM_.year=r.year; admRender_(); }
+function $id_(i){ return document.getElementById(i); }
+const admBars_=(rows,fmt,me)=>{ if(!rows.length) return '<div class="adm-empty">아직 기록이 없어요</div>'; const mx=Math.max(...rows.map(r=>r[1]))||1;
+  return `<div class="adm-bars">${rows.map(([n,v])=>`<div class="adm-bar${me&&n===me?' me':''}"><span class="n">${escapeHtml(String(n))}</span><span class="t"><i style="width:${Math.max(2,v/mx*100)}%"></i></span><span class="c">${fmt?fmt(v):v}</span></div>`).join('')}</div>`; };
+const usd_=v=>`$${v<1?v.toFixed(3):v.toFixed(2)}`, krw_=v=>`${Math.round(v*KRW_).toLocaleString('ko-KR')}원`;
+function admRender_(){
+  const b=$id_('admBody'), D=ADM_.data, back='<button type="button" class="adm-back" data-adm="menu">‹ 앱 관리</button>';
+  const yearSel=()=>D&&D.ok?`<select id="admYear">${[...new Set([...(D.years||[]), D.year])].sort().reverse().map(y=>`<option ${y===ADM_.year?'selected':''}>${y}</option>`).join('')}</select>`:'';
+  if(ADM_.view==='menu'){
+    b.innerHTML=`<h2>앱 관리</h2><div class="sub">관리자만 보이는 메뉴예요.</div>
+      <div class="adm-menu">
+        <button type="button" data-adm="members"><span class="ic">👥</span><span><b>회원 관리</b><small>회원 추가·이름 수정·합치기·삭제, 관리자 지정</small></span></button>
+        <button type="button" data-adm="stats"><span class="ic">📊</span><span><b>통계 분석</b><small>접속 통계, 많이 쓰는 기능, 가민 연동 수, 상위 검색어</small></span></button>
+        <button type="button" data-adm="ai"><span class="ic">🤖</span><span><b>AI 사용량</b><small>총 사용량과 월·연 예상 비용, 회원별 사용량</small></span></button>
+      </div>`;
+  }else if(!D){ b.innerHTML=back+'<div class="adm-empty">불러오는 중…</div>'; }
+  else if(!D.ok){ b.innerHTML=back+`<div class="adm-empty">${escapeHtml(D.error)}</div>`; }
+  else if(ADM_.view==='stats'){
+    const admins=new Set(D.admins||[]), skip=n=>ADM_.noAdmin&&admins.has(n);
+    const days=[]; for(let i=29;i>=0;i--){ const d=new Date(Date.now()-i*864e5+9*3600e3).toISOString().slice(0,10); days.push(d); }
+    const uniq=d=>Object.keys((D.visit.daily||{})[d]||{}).filter(n=>!skip(n)).length;
+    const sess=d=>Object.entries((D.visit.daily||{})[d]||{}).filter(([n])=>!skip(n)).reduce((t,[,v])=>t+v,0);
+    const mxU=Math.max(1,...days.map(uniq));
+    const rank=Object.entries(D.visit.byName||{}).filter(([n])=>!skip(n)).sort((a,b)=>b[1]-a[1]);
+    const total=rank.reduce((t,r)=>t+r[1],0);
+    b.innerHTML=`${back}<h2>통계 분석</h2>
+      <div class="adm-row">${yearSel()}<label class="adm-tog"><input type="checkbox" id="admNoAdmin" ${ADM_.noAdmin?'checked':''}> 관리자 빼고 보기</label></div>
+      <div class="adm-tiles">
+        <div class="adm-tile"><div class="k">오늘 방문자</div><div class="v">${uniq(D.today)}명</div><div class="s">방문 ${sess(D.today)}회</div></div>
+        <div class="adm-tile"><div class="k">최근 30일 방문자</div><div class="v">${new Set(days.flatMap(d=>Object.keys((D.visit.daily||{})[d]||{}).filter(n=>!skip(n)))).size}명</div><div class="s">방문 ${days.reduce((t,d)=>t+sess(d),0)}회</div></div>
+        <div class="adm-tile"><div class="k">${ADM_.year}년 총 방문</div><div class="v">${total.toLocaleString()}회</div><div class="s">${rank.length}명</div></div>
+        <div class="adm-tile"><div class="k">가민 연동</div><div class="v">${D.garmin.linked}명</div><div class="s">회원 ${D.garmin.members}명 중 ${D.garmin.members?Math.round(D.garmin.linked/D.garmin.members*100):0}%</div></div>
+      </div>
+      <div class="adm-sec">최근 30일 하루 방문자</div>
+      <div class="adm-cols">${days.map(d=>`<div class="${d===D.today?'today':''}" style="height:${uniq(d)/mxU*100}%" title="${d} ${uniq(d)}명"></div>`).join('')}</div>
+      <div class="adm-axis"><span>${days[0].slice(5).replace('-','/')}</span><span>최고 ${mxU}명</span><span>오늘</span></div>
+      <div class="adm-sec">${ADM_.year}년 회원별 방문 순위</div>
+      ${admBars_(rank.slice(0,30),v=>v+'회',state.user)}
+      <div class="adm-sec">많이 쓰는 기능 (${ADM_.year}년)</div>
+      ${admBars_(D.feat,v=>v+'회')}
+      <div class="adm-sec">상위 검색어 (${ADM_.year}년)</div>
+      ${admBars_(D.search,v=>v+'회')}
+      <div class="adm-note">방문은 앱을 열거나 30분 넘게 쉬었다 다시 열 때 1회로 세요. 기능·검색어는 누가 썼는지 없이 합계만 모아요. 기록은 1년 보관해요.</div>`;
+  }else if(ADM_.view==='ai'){
+    const A=D.ai, ms=Object.keys(A.month||{}).sort(), tot=ms.reduce((t,m)=>{ const x=A.month[m]; return [t[0]+x[0],t[1]+x[1],t[2]+x[2],t[3]+x[3],t[4]+x[4]]; },[0,0,0,0,0]);
+    const mx=Math.max(1e-9,...ms.map(m=>A.month[m][4]));
+    const byName=Object.entries(A.byName||{}).sort((a,b)=>b[1][1]-a[1][1]), byFeat=Object.entries(A.byFeat||{}).sort((a,b)=>b[1][1]-a[1][1]);
+    b.innerHTML=`${back}<h2>AI 사용량</h2>
+      <div class="adm-row">${yearSel()}<span class="hint">관리자 키(서버)로 쓴 것만 세요. 회원 개인 키 사용은 빠져요.</span></div>
+      <div class="adm-tiles">
+        <div class="adm-tile"><div class="k">${ADM_.year}년 비용</div><div class="v">${usd_(tot[4])}</div><div class="s">${krw_(tot[4])}</div></div>
+        <div class="adm-tile"><div class="k">이번 달 예상</div><div class="v">${usd_(A.projMonth)}</div><div class="s">${krw_(A.projMonth)}</div></div>
+        <div class="adm-tile"><div class="k">1년 예상</div><div class="v">${usd_(A.projYear)}</div><div class="s">${krw_(A.projYear)} · 최근 30일 기준</div></div>
+        <div class="adm-tile"><div class="k">${ADM_.year}년 호출</div><div class="v">${tot[0].toLocaleString()}회</div><div class="s">입력 ${(tot[1]/1000).toFixed(0)}K · 출력 ${(tot[2]/1000).toFixed(0)}K 토큰${tot[3]?` · 검색 ${tot[3]}회`:''}</div></div>
+      </div>
+      <div class="adm-sec">달별 비용</div>
+      ${ms.length?`<div class="adm-cols">${ms.map(m=>`<div style="height:${A.month[m][4]/mx*100}%" title="${m} ${usd_(A.month[m][4])}"></div>`).join('')}</div><div class="adm-axis"><span>${ms[0].slice(5)}월</span><span>최고 ${usd_(mx)}</span><span>${ms[ms.length-1].slice(5)}월</span></div>`:'<div class="adm-empty">아직 기록이 없어요</div>'}
+      <div class="adm-sec">회원별 사용량</div>
+      ${admBars_(byName.map(([n,v])=>[n,v[1]]),v=>usd_(v),state.user)}
+      ${byName.length?`<div class="adm-note">${byName.slice(0,30).map(([n,v])=>`${escapeHtml(n)} ${v[0]}회`).join(' · ')}</div>`:''}
+      <div class="adm-sec">기능별 사용량</div>
+      ${admBars_(byFeat.map(([n,v])=>[n,v[1]]),v=>usd_(v))}
+      <div class="adm-note">요금 기준: Gemini 3.1 Flash-Lite 입력 100만 토큰 $${(A.price.in*1e6).toFixed(2)}, 출력 $${(A.price.out*1e6).toFixed(2)}, 검색 1회 $${A.price.search} (무료 한도가 있으면 실제는 더 적어요). 환율 ${KRW_.toLocaleString()}원. 정확한 청구액은 Google Cloud 결제 화면에서 확인하세요.</div>`;
+  }
+  b.onclick=e=>{ const a=e.target.closest('[data-adm]'); if(!a) return; const v=a.dataset.adm;
+    if(v==='members'){ close_('adminOverlay'); openMemberMgr_(); return; }
+    ADM_.view=v; admRender_(); if(v!=='menu' && !ADM_.data) admLoad_(); };
+  const ys=$id_('admYear'); if(ys) ys.onchange=()=>{ ADM_.year=ys.value; ADM_.data=null; admRender_(); admLoad_(); };
+  const na=$id_('admNoAdmin'); if(na) na.onchange=()=>{ ADM_.noAdmin=na.checked; admRender_(); };
+}
+
 function raceSiteUrl_(r){ const m=String((r&&(r.applyUrl||r.link))||'').match(/https?:\/\/[^\s<>"']+/); return m ? m[0].replace(/[),.]+$/,'') : ''; }
 
 // ----- 폰 알림 (Firebase Cloud Messaging) -----
@@ -4896,14 +5046,15 @@ async function refreshAfterMemberChange_(){
   renderMemberMgr_();
 }
 
-document.getElementById('memberMgrBtn').addEventListener('click', ()=>{
+document.getElementById('memberMgrBtn').addEventListener('click', ()=>{ admOpen_('menu'); });
+function openMemberMgr_(){
   mmOpenName_ = null; mmFilter_ = 'all';
   document.getElementById('mmSearch').value = '';
   document.getElementById('mmAddInput').value = '';
   renderMemberMgr_();
   open_('memberMgrOverlay');
   loadAll(true).then(()=>{ if(document.getElementById('memberMgrOverlay').classList.contains('show')) renderMemberMgr_(); });
-});
+}
 document.getElementById('mmSearch').addEventListener('input', renderMemberMgr_);
 document.getElementById('mmFilters').addEventListener('click', ev=>{
   const b = ev.target.closest('button[data-f]'); if(!b) return;
@@ -8101,8 +8252,8 @@ function aiAsk_(mode, since, wkTxt, hasG){
 다음 JSON 하나로만 답해:
 {"summary":"현재 상태 진단 2~3문장","goal":{"sec":추천 목표 기록 초,"reason":"한 문장"},"risks":["부상·과훈련 위험 최대 3개"],"adjust":["이번 주와 다음 주 계획에서 바꿀 점 최대 4개, 요일과 거리 포함"],"race":"대회 당일 운영 조언 1~2문장"}`;
 }
-async function adminGemini(prompt){
-  const r=await apiPost('aiCoach',{name:ME, prompt});
+async function adminGemini(prompt, aiLabel){
+  const r=await apiPost('aiCoach',{name:ME, prompt, aiLabel});
   if(r && typeof r.left==='number') ADMIN_LEFT=r.left;
   if(!r||!r.ok) throw new Error((r&&r.error)||'AI 분석에 실패했어요');
   return {result:r.result};
@@ -8146,7 +8297,7 @@ async function runAi_(kind){
   btn.disabled=true; btn.dataset.busy='1'; btn.textContent='분석하는 중…'; out.innerHTML='';
   try{
     let result, admin=false;
-    if(!key){ const r=await adminGemini(prompt); result=r.result; admin=true; } else result=await gemini(prompt, key, model);
+    if(!key){ const r=await adminGemini(prompt, 'AI '+AI_KINDS[kind].name); result=r.result; admin=true; } else result=await gemini(prompt, key, model);
     P.aiRes[kind]={at:new Date().toISOString(), day:today, hash:h, model:admin?'관리자 키':model, admin, result, days:kind==='exec'?execDays:undefined};
     if(kind==='total') P.ai=P.aiRes.total;
     save(); renderAiRes_(kind);
