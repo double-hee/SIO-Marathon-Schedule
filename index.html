@@ -2303,6 +2303,10 @@ async function loadAll(background){
     state.admins = data.admins || [];
     state.garmin = data.garmin || [];
     state.garminClient = data.garminClient || '';
+    // 방금 가민을 연결/해제했는데 그 전에 출발한 불러오기 응답이 늦게 오면 옛 상태로 덮이지 않게
+    try{ const g=JSON.parse(localStorage.getItem('sio-garmin-linkstate')||'null');
+      if(g && g.user===state.user && Date.now()-g.at<10*60000){ const has=state.garmin.includes(g.user);
+        if(g.on && !has) state.garmin=[...state.garmin, g.user]; if(!g.on && has) state.garmin=state.garmin.filter(n=>n!==g.user); } }catch(e){}
     saveCachedData();
     // 로그인 유지 중인데 최신 명단에서 이름이 없어졌으면(삭제됨) 첫 화면으로
     if(state.user && getAutoLogin_()===state.user && !state.members.includes(state.user) && !(state.inactiveMembers||[]).includes(state.user)){
@@ -4430,7 +4434,9 @@ function garminHandleReturn_(){
   if(pk.user!==state.user){ toast('연결을 시작한 회원과 지금 회원이 달라요. 다시 연결해 주세요'); return true; }
   toast('⌚ 가민 연결하는 중…');
   apiPost('garminConnect',{name:state.user, code:q.get('code'), verifier:pk.verifier, redirectUri:gmRedirect_()}).then(r=>{
-    if(r&&r.ok){ state.garmin=r.garmin||[...(state.garmin||[]),state.user]; saveCachedData(); toast('⌚ 가민을 연결했어요. 이제부터 달린 기록이 자동으로 들어와요'); if(window.tpRenderLog) window.tpRenderLog(); if(window.tpRenderWeeks) window.tpRenderWeeks(); }
+    if(r&&r.ok){ state.garmin=r.garmin||[...(state.garmin||[]),state.user]; if(!state.garmin.includes(state.user)) state.garmin.push(state.user);
+      try{ localStorage.setItem('sio-garmin-linkstate', JSON.stringify({user:state.user, on:true, at:Date.now()})); }catch(e){}
+      saveCachedData(); toast('⌚ 가민을 연결했어요. 이제부터 달린 기록이 자동으로 들어와요'); if(window.tpRenderLog) window.tpRenderLog(); if(window.tpRenderWeeks) window.tpRenderWeeks(); }
     else toast('가민 연결 실패'+(r&&r.error?` · ${r.error}`:''));
   });
   return true;
@@ -4438,7 +4444,9 @@ function garminHandleReturn_(){
 async function garminDisconnect_(){
   if(!confirm('가민 연결을 끊을까요?\n가민에서 받아 둔 활동 기록도 서버에서 지워져요. (훈련 일지에 이미 들어간 기록은 남아요)')) return;
   const r=await apiPost('garminDisconnect',{name:state.user});
-  if(r&&r.ok){ state.garmin=r.garmin||[]; saveCachedData(); toast('가민 연결을 끊었어요'); if(window.tpRenderLog) window.tpRenderLog(); if(window.tpRenderWeeks) window.tpRenderWeeks(); }
+  if(r&&r.ok){ state.garmin=(r.garmin||[]).filter(n=>n!==state.user);
+    try{ localStorage.setItem('sio-garmin-linkstate', JSON.stringify({user:state.user, on:false, at:Date.now()})); }catch(e){}
+    saveCachedData(); toast('가민 연결을 끊었어요'); if(window.tpRenderLog) window.tpRenderLog(); if(window.tpRenderWeeks) window.tpRenderWeeks(); }
   else toast('연결을 끊지 못했어요');
 }
 window.garminDisconnect_=garminDisconnect_;
