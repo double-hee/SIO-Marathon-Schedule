@@ -1270,7 +1270,7 @@
           <button class="btn dark" type="button" id="aiRun" style="flex:1">AI 분석 받기</button>
           <button class="btn" type="button" id="aiKeyBtn">키 설정</button>
         </div>
-        <label class="gm-ai" id="gmAiRow" hidden><input type="checkbox" id="gmAiOn"><span><b>⌚ 가민 기록도 AI 코칭에 쓰기 (동의)</b><br>가민에서 받은 거리·시간·평균 심박·케이던스를 <b>크루 관리자 키(유료 등급 Gemini)</b>로 보낼 때만 함께 보내요. AI 학습에는 쓰이지 않고, 체크를 풀면 바로 멈춰요. 내 키로 분석할 때는 보내지 않아요. <a href="privacy.html#ai" target="_blank" rel="noopener">자세히</a></span></label>
+        <label class="gm-ai" id="gmAiRow" hidden><input type="checkbox" id="gmAiOn"><span><b>⌚ 가민 기록도 AI 코칭에 쓰기 (동의)</b> <span id="gmAiAsk" style="color:#6b7a70"></span><br>가민에서 받은 거리·시간·평균 심박·케이던스를 <b>크루 관리자 키(유료 등급 Gemini)</b>로 보낼 때만 함께 보내요. AI 학습에는 쓰이지 않고, 체크를 풀면 바로 멈춰요. 내 키로 분석할 때는 보내지 않아요. <a href="privacy.html#ai" target="_blank" rel="noopener">자세히</a></span></label>
         <div class="ai-quota" id="aiQuota"></div>
         <div id="aiOut"></div>
       </div>
@@ -7877,7 +7877,7 @@ let ADMIN_LEFT=ADMIN_DAILY;   // 서버(Code.gs)가 이름·날짜별로 센 남
 function adminLeft(){ return ADMIN_LEFT; }
 async function tpLoadQuota(){ const r=await apiPost('aiQuota',{name:ME}); if(r&&r.ok){ ADMIN_LEFT=r.left; if(!$('t-goal').hidden) renderAiState(); } }
 function renderAiState(){ const k=gemKey(), left=adminLeft();
-  { const row=$('gmAiRow'), on=(state.garmin||[]).includes(ME); if(row){ row.hidden=!on; $('gmAiOn').checked=!!(P&&P.gmAi&&P.gmAi.on); } }
+  { const row=$('gmAiRow'), on=(state.garmin||[]).includes(ME); if(row){ row.hidden=!on; $('gmAiOn').checked=!!(P&&P.gmAi&&P.gmAi.on); $('gmAiAsk').textContent=P&&P.gmAi?'':'· 처음 분석할 때 물어봐요'; } }
   $('aiState').textContent = k ? `내 키 ··${k.slice(-4)}` : `관리자 키 · 오늘 ${left}회 남음`;
   $('aiRun').disabled=false; $('aiRun').textContent = k||left ? 'AI 분석 받기' : '오늘 관리자 키 다 씀 · 내 키 넣기';
   const q=$('aiQuota'); if(q) q.innerHTML = k ? '내 제미나이 키로 분석해요. 횟수 제한은 구글 무료 한도만큼이에요.' : `내 키가 없어서 <b>관리자 키</b>로 분석해요. 크루 전체가 나눠 쓰는 키라 <b>한 사람당 하루 ${ADMIN_DAILY}번</b>까지예요. 더 쓰려면 <b>키 설정</b>에서 내 키를 넣어 주세요.`; }
@@ -7953,7 +7953,22 @@ async function adminGemini(prompt){
   if(!r||!r.ok) throw new Error((r&&r.error)||'AI 분석에 실패했어요');
   return {result:r.result};
 }
-$('aiRun').onclick=async()=>{
+// 가민을 연결한 회원이 관리자 키로 처음 분석할 때 한 번만 묻기 (명시적 동의). 고른 값은 P.gmAi에 기억, AI 카드 체크로 언제든 변경
+$('aiRun').onclick=()=>{
+  const key=gemKey();
+  if(!key && adminLeft()>0 && (state.garmin||[]).includes(ME) && !P.gmAi){
+    sheet(`<div class="sheet-h"><h3>⌚ 가민 기록도 함께 보낼까요?</h3><button class="x" type="button" id="sX" aria-label="닫기">✕</button></div>
+      <p class="sub" style="margin:0 0 12px; line-height:1.6">가민 기록(거리·시간·평균 심박·케이던스)도 함께 보내면 더 정확한 코칭을 받을 수 있어요. 크루 관리자 키(유료 등급 Gemini)로만 보내고 <b>AI 학습에는 쓰이지 않아요.</b> 고른 값은 기억하고, AI 코칭 카드의 체크로 언제든 바꿀 수 있어요. <a href="privacy.html#ai" target="_blank" rel="noopener">자세히</a></p>
+      <div class="acts" style="flex-direction:column; gap:8px"><button class="btn pri" type="button" id="gmAiYes" style="width:100%">동의하고 분석</button><button class="btn" type="button" id="gmAiNo" style="width:100%">가민 기록 없이 분석</button></div>`,()=>{
+      $('sX').onclick=closeSheet;
+      const pick=on=>{ P.gmAi={on, at:new Date().toISOString()}; save(); closeSheet(); renderAiState(); runAi_(); };
+      $('gmAiYes').onclick=()=>pick(true); $('gmAiNo').onclick=()=>pick(false);
+    });
+    return;
+  }
+  runAi_();
+};
+async function runAi_(){
   const key=gemKey(), model=gemModel();
   if(!key && adminLeft()<=0){ openKeySheet(); return; }
   $('aiRun').disabled=true; $('aiRun').textContent='분석하는 중…'; $('aiOut').innerHTML='';
@@ -7962,7 +7977,7 @@ $('aiRun').onclick=async()=>{
     const result=await gemini(aiPrompt(), key, model); P.ai={at:new Date().toISOString(), model, result}; save(); renderAiOut(); }
   catch(e){ $('aiOut').innerHTML=`<div class="ai-err">${esc(e.message)}</div>`; }
   finally{ renderAiState(); }
-};
+}
 
 // ===================== 설정·내보내기 =====================
 function openSetup(){
