@@ -8347,13 +8347,17 @@ function gmWorkout_(d){
 }
 window.gmWorkout_=gmWorkout_;
 async function sendWeekToGarmin_(wi, btn){
-  const t=ymd(TODAY), days=P.weeks[wi].days.filter(d=>d.date>=t && gmSendable_(d));
-  if(!days.length){ toast('보낼 훈련이 없어요'); return; }
-  if(!confirm(`${P.weeks[wi].no}주차 훈련 ${days.length}개를 가민 캘린더로 보낼까요?\n워치를 동기화하면 그날 워크아웃으로 떠요. 이미 보낸 날은 새 내용으로 바뀌어요.`)) return;
+  const t=ymd(TODAY), all=P.weeks[wi].days.filter(d=>d.date>=t && gmSendable_(d));
+  if(!all.length){ toast('보낼 훈련이 없어요'); return; }
+  // 이미 같은 내용으로 보낸 날은 빼고, 새로 생겼거나 바뀐 날만 보냄 (가민 캘린더 중복 방지)
+  const items=all.map(d=>{ const w=gmWorkout_(d); return {d, w, h:strHash_(d.date+JSON.stringify(w))}; });
+  const todo=items.filter(x=>x.d.gmSentHash!==x.h), same=items.length-todo.length;
+  if(!todo.length){ toast('⌚ 이 주 훈련은 이미 그대로 보냈어요'); return; }
+  if(!confirm(`${P.weeks[wi].no}주차 훈련 ${todo.length}개를 가민 캘린더로 보낼까요?${same?`\n(${same}개는 이미 같은 내용으로 보내서 건너뛰어요)`:''}\n같은 날 가민 캘린더에 있던 SIO 워크아웃은 지우고 새것으로 바꿔요.`)) return;
   btn.disabled=true; btn.textContent='⌚ 보내는 중…';
-  const r=await apiPost('garminSendWorkouts',{name:state.user, items:days.map(d=>({date:d.date, workout:gmWorkout_(d)}))});
+  const r=await apiPost('garminSendWorkouts',{name:state.user, items:todo.map(x=>({date:x.d.date, workout:x.w}))});
   const ok=(r&&r.done)||[];
-  days.forEach(d=>{ if(ok.includes(d.date)) d.gmSent=true; }); if(ok.length) save();
+  todo.forEach(x=>{ if(ok.includes(x.d.date)){ x.d.gmSent=true; x.d.gmSentHash=x.h; } }); if(ok.length) save();
   renderWeeks();
   if(ok.length && !(r.fail||[]).length) toast(`⌚ ${ok.length}개를 보냈어요. 워치를 동기화하면 들어와요`);
   else toast(`⌚ ${ok.length}개 보냄${(r&&r.fail||[]).length?` · ${r.fail.length}개 실패 (${r.fail[0].error})`:''}${r&&r.error?` · ${r.error}`:''}`);
