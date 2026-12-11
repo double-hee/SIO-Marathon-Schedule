@@ -286,6 +286,7 @@
   .sg .chip{height:32px; padding:0 12px; border-radius:999px; border:1px solid #d9d3c8; background:#fff; font-size:13px; font-weight:700; color:#4a453e; cursor:pointer;}
   .sg .chip.on{background:#1d2a44; color:#fff; border-color:transparent;}
   .adm-row select, .sg-admin select{padding:0 8px;}
+  .sg-pend span{color:#8a8378;} .sg-pend .bad{color:#b23a2b; font-weight:700;} .sg-pend button{color:#2f6fd6; font-weight:700;}
   .sg-dot{display:inline-block; width:8px; height:8px; border-radius:50%; background:#e5483a; margin-left:5px; vertical-align:top;}
   .sg-new{font-style:normal; font-size:11px; background:#e5483a; color:#fff; border-radius:999px; padding:1px 7px; margin-left:4px; vertical-align:middle;}
   .sg-write{margin:12px 0 14px; padding:12px; border-radius:14px; background:#f6f4ef;}
@@ -4655,39 +4656,45 @@ const AI_KINDS_LABEL_={total:'종합 분석', goal:'목표 분석', plan:'계획
 
 // ===== 건의사항 (익명) =====
 const SG_SEEN_='sio-suggest-seen', SG_ST_={open:'접수', review:'검토 중', done:'반영 완료', hold:'보류'};
-let SG_={posts:[], admin:false, open:{}, filter:'all', photos:[], hl:'', busy:false};
+let SG_={posts:[], pending:[], admin:false, open:{}, filter:'all', photos:[], hl:'', busy:false};
 const SG_IMG_={};
 function sgHasNew_(){ if(!isAdmin_()) return false; let seen=''; try{ seen=localStorage.getItem(SG_SEEN_)||''; }catch(e){} return !!state.suggestLatest && state.suggestLatest>seen; }
 function sgMarkSeen_(){ const t=SG_.posts.reduce((m,p)=>p.at>m?p.at:m,''); if(t){ try{ localStorage.setItem(SG_SEEN_, t); }catch(e){} } if(typeof updateAdminUI==='function') updateAdminUI(); }
 async function sgOpen_(hl){ SG_.hl=hl||''; if(hl) SG_.open[hl]=true; open_('suggestOverlay'); sgRender_(true); await sgLoad_(); }
-async function sgLoad_(){ const r=await apiPost('suggestList',{user:state.user}); if(r&&r.ok){ SG_.posts=r.posts; SG_.admin=r.admin; if(SG_.admin) sgMarkSeen_(); } else SG_.err=(r&&r.error)||'불러오지 못했어요'; sgRender_(); if(SG_.hl){ const el=document.getElementById('sg_'+SG_.hl); if(el) el.scrollIntoView({block:'center'}); } }
+async function sgLoad_(){ const r=await apiPost('suggestList',{user:state.user}); if(r&&r.ok){ SG_.posts=r.posts; SG_.admin=r.admin; if(SG_.admin) sgMarkSeen_(); } else SG_.err=(r&&r.error)||'불러오지 못했어요'; sgRender_(); if(SG_.hl){ const el=document.getElementById('sg_'+SG_.hl); if(el){ el.scrollIntoView({block:'center'}); SG_.hl=''; } } }
 const sgTime_=t=>{ const d=new Date(String(t).replace(' ','T')+'+09:00'); if(isNaN(d)) return ''; const m=Math.round((Date.now()-d)/60000); return m<1?'방금':m<60?`${m}분 전`:m<1440?`${Math.round(m/60)}시간 전`:`${d.getMonth()+1}/${d.getDate()}`; };
 async function sgImg_(fid){ if(SG_IMG_[fid]) return SG_IMG_[fid]; const r=await apiPost('getSuggestPhoto',{user:state.user, fileId:fid}); if(r&&r.ok){ SG_IMG_[fid]='data:image/jpeg;base64,'+r.data; return SG_IMG_[fid]; } return ''; }
 function sgRender_(loading){
   const b=document.getElementById('sgBody'), esc2=escapeHtml;
-  const list=SG_.posts.filter(p=>SG_.filter==='all'||(SG_.filter==='mine'?p.mine:p.status===SG_.filter));
-  const cnt=k=>SG_.posts.filter(p=>k==='mine'?p.mine:p.status===k).length;
+  // 뒤에서 목록이 새로 그려져도 쓰던 칸의 커서·댓글 입력을 잃지 않게
+  const ae=document.activeElement, keep=ae&&b.contains(ae)&&ae.id?{id:ae.id, v:ae.value, s:ae.selectionStart, e:ae.selectionEnd}:null;
+  const cmtDraft={}; b.querySelectorAll('.sg-cin input, .sg-admin textarea').forEach(i=>{ if(i.value) cmtDraft[i.id]=i.value; });
+  const all=SG_.pending.map(q=>({id:q.tmp, at:q.at, text:q.text, photos:q.photos.map(x=>({u:x.url})), status:'open', reply:'', mine:true, comments:[], pend:q})).concat(SG_.posts);
+  const list=all.filter(p=>SG_.filter==='all'||(SG_.filter==='mine'?p.mine:p.status===SG_.filter));
+  const cnt=k=>all.filter(p=>k==='mine'?p.mine:p.status===k).length;
   b.innerHTML=`<div class="sg-write">
       <textarea id="sgText" maxlength="2000" placeholder="앱에 바라는 점, 불편한 점, 고장 난 곳을 편하게 적어 주세요">${esc2(SG_.draft||'')}</textarea>
       <div class="sg-ph" id="sgPh">${SG_.photos.map((x,i)=>`<div class="th"><img src="${x.url}" alt=""><button type="button" data-rm="${i}" aria-label="빼기">✕</button></div>`).join('')}${SG_.photos.length<3?'<button type="button" class="sg-add" id="sgAddPh">＋ 사진<br>(3장까지)</button>':''}</div>
       <input type="file" id="sgFile" accept="image/*" multiple hidden>
-      <div class="sg-acts"><button class="btn pri" type="button" id="sgSend">${SG_.busy?'올리는 중…':'익명으로 올리기'}</button></div>
+      <div class="sg-acts"><button class="btn pri" type="button" id="sgSend">익명으로 올리기</button></div>
     </div>
-    <div class="sg-filter per-chips">${[['all','전체 '+SG_.posts.length],['open','접수 '+cnt('open')],['review','검토 중 '+cnt('review')],['done','반영 완료 '+cnt('done')],['mine','내 글 '+cnt('mine')]].map(([k,l])=>`<button type="button" class="chip${SG_.filter===k?' on':''}" data-f="${k}">${l}</button>`).join('')}</div>
-    ${loading&&!SG_.posts.length?'<div class="adm-empty">불러오는 중…</div>':SG_.err&&!SG_.posts.length?`<div class="adm-empty">${esc2(SG_.err)}</div>`:!list.length?'<div class="adm-empty">아직 글이 없어요</div>':''}
+    <div class="sg-filter per-chips">${[['all','전체 '+all.length],['open','접수 '+cnt('open')],['review','검토 중 '+cnt('review')],['done','반영 완료 '+cnt('done')],['mine','내 글 '+cnt('mine')]].map(([k,l])=>`<button type="button" class="chip${SG_.filter===k?' on':''}" data-f="${k}">${l}</button>`).join('')}</div>
+    ${loading&&!all.length?'<div class="adm-empty">불러오는 중…</div>':SG_.err&&!all.length?`<div class="adm-empty">${esc2(SG_.err)}</div>`:!list.length?'<div class="adm-empty">아직 글이 없어요</div>':''}
     ${list.map(p=>`<div class="sg-post${p.id===SG_.hl?' hl':''}" id="sg_${p.id}">
       <div class="sg-meta"><span class="sg-st ${p.status}">${SG_ST_[p.status]||'접수'}</span><span>익명${p.mine?' (내 글)':''}</span><span>${sgTime_(p.at)}</span></div>
       <div class="sg-text">${esc2(p.text)}</div>
-      ${p.photos.length?`<div class="sg-ph">${p.photos.map(x=>`<div class="th"><img data-thumb="${x.t}" data-full="${x.f}" alt="첨부 사진"></div>`).join('')}</div>`:''}
+      ${p.photos.length?`<div class="sg-ph">${p.photos.map(x=>x.u?`<div class="th"><img src="${x.u}" data-local="1" alt="첨부 사진"></div>`:`<div class="th"><img data-thumb="${x.t}" data-full="${x.f}" alt="첨부 사진"></div>`).join('')}</div>`:''}
       ${p.reply?`<div class="sg-reply"><b>🛠 관리자 공식 답변 · ${sgTime_(p.replyAt)}</b><div>${esc2(p.reply)}</div></div>`:''}
-      <div class="sg-foot"><button type="button" data-tg="${p.id}">💬 댓글 ${p.comments.length}</button>${p.mine||SG_.admin?`<button type="button" class="del" data-del="${p.id}">삭제</button>`:''}</div>
-      ${SG_.open[p.id]?`<div class="sg-cmts">${p.comments.map(c=>`<div class="sg-cmt"><span>${esc2(c.text)}</span><small>${sgTime_(c.at)}</small>${c.mine||SG_.admin?`<button type="button" data-del="${c.id}">삭제</button>`:''}</div>`).join('')}
+      ${p.pend?`<div class="sg-foot sg-pend">${p.pend.fail?`<span class="bad">⚠️ 올리지 못했어요</span><button type="button" data-retry="${p.id}">다시 올리기</button><button type="button" class="del" data-drop="${p.id}">지우기</button>`:'<span>⏳ 올리는 중…</span>'}</div>`:`<div class="sg-foot"><button type="button" data-tg="${p.id}">💬 댓글 ${p.comments.length}</button>${p.mine||SG_.admin?`<button type="button" class="del" data-del="${p.id}">삭제</button>`:''}</div>`}
+      ${!p.pend&&SG_.open[p.id]?`<div class="sg-cmts">${p.comments.map(c=>`<div class="sg-cmt"><span>${esc2(c.text)}</span><small>${sgTime_(c.at)}</small>${c.mine||SG_.admin?`<button type="button" data-del="${c.id}">삭제</button>`:''}</div>`).join('')}
         <div class="sg-cin"><input id="sgc_${p.id}" maxlength="1000" placeholder="익명 댓글"><button class="btn sm" type="button" data-cm="${p.id}">등록</button></div></div>`:''}
-      ${SG_.admin?`<div class="sg-admin"><textarea id="sgr_${p.id}" placeholder="공식 답변 (모두에게 '관리자 공식 답변'으로 보여요)">${esc2(p.reply)}</textarea>
+      ${SG_.admin&&!p.pend?`<div class="sg-admin"><textarea id="sgr_${p.id}" placeholder="공식 답변 (모두에게 '관리자 공식 답변'으로 보여요)">${esc2(p.reply)}</textarea>
         <div class="row"><select data-st="${p.id}">${Object.entries(SG_ST_).map(([k,l])=>`<option value="${k}" ${p.status===k?'selected':''}>${l}</option>`).join('')}</select><button class="btn sm pri" type="button" data-rp="${p.id}">${p.reply?'답변 고치기':'공식 답변 달기'}</button></div></div>`:''}
     </div>`).join('')}`;
   // 썸네일 불러오기
   b.querySelectorAll('img[data-thumb]').forEach(async im=>{ im.src=await sgImg_(im.dataset.thumb); });
+  Object.entries(cmtDraft).forEach(([id,v])=>{ const i=document.getElementById(id); if(i&&i.tagName==='INPUT') i.value=v; else if(i&&i.value!==v&&document.activeElement!==i&&keep&&keep.id===id) i.value=v; });
+  if(keep){ const i=document.getElementById(keep.id); if(i){ i.value=keep.v; i.focus(); try{ i.setSelectionRange(keep.s,keep.e); }catch(e){} } }
   const grow=t=>{ t.style.height='auto'; t.style.height=(t.scrollHeight+2)+'px'; };
   b.querySelectorAll('.sg-write textarea, .sg-admin textarea').forEach(t=>{ grow(t); t.addEventListener('input',()=>grow(t)); });
   const ta=document.getElementById('sgText'); ta.addEventListener('input',()=>{ SG_.draft=ta.value; });
@@ -4698,6 +4705,9 @@ function sgRender_(loading){
     const rm=t.closest('[data-rm]'); if(rm){ SG_.photos.splice(+rm.dataset.rm,1); sgRender_(); return; }
     const f=t.closest('[data-f]'); if(f){ SG_.filter=f.dataset.f; sgRender_(); return; }
     const tg=t.closest('[data-tg]'); if(tg){ SG_.open[tg.dataset.tg]=!SG_.open[tg.dataset.tg]; sgRender_(); return; }
+    const lo=t.closest('img[data-local]'); if(lo){ const lb=document.createElement('div'); lb.className='sg-lb'; lb.innerHTML='<img alt="">'; lb.onclick=()=>lb.remove(); document.body.appendChild(lb); lb.firstChild.src=lo.src; return; }
+    const rt=t.closest('[data-retry]'); if(rt){ const q=SG_.pending.find(x=>x.tmp===rt.dataset.retry); if(q){ q.fail=false; sgRender_(); sgUpload_(q); } return; }
+    const dr=t.closest('[data-drop]'); if(dr){ SG_.pending=SG_.pending.filter(x=>x.tmp!==dr.dataset.drop); sgRender_(); return; }
     const im=t.closest('img[data-full]'); if(im){ const lb=document.createElement('div'); lb.className='sg-lb'; lb.innerHTML='<img alt="">'; lb.onclick=()=>lb.remove(); document.body.appendChild(lb); lb.firstChild.src=im.src; lb.firstChild.src=await sgImg_(im.dataset.full)||im.src; return; }
     if(t.id==='sgSend'){ await sgSend_(); return; }
     const cm=t.closest('[data-cm]'); if(cm){ const id=cm.dataset.cm, inp=document.getElementById('sgc_'+id), text=inp.value.trim(); if(!text) return; cm.disabled=true;
@@ -4709,17 +4719,32 @@ function sgRender_(loading){
   b.onchange=async e=>{ const st=e.target.closest('[data-st]'); if(!st) return; const r=await apiPost('suggestStatus',{user:state.user, id:st.dataset.st, status:st.value}); if(r&&r.ok){ toast('상태를 바꿨어요'); await sgLoad_(); } else toast((r&&r.error)||'바꾸지 못했어요'); };
 }
 const blob64_=b=>new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(String(fr.result).split(',')[1]); fr.onerror=rej; fr.readAsDataURL(b); });
-async function sgSend_(){
-  const text=(document.getElementById('sgText').value||'').trim(); if(!text){ toast('내용을 써 주세요'); return; } if(SG_.busy) return;
-  SG_.busy=true; sgRender_();
+function sgSend_(){
+  const text=(document.getElementById('sgText').value||'').trim(); if(!text){ toast('내용을 써 주세요'); return; }
+  const n=new Date(Date.now()+9*3600e3).toISOString().slice(0,19);
+  const q={tmp:'tmp_'+Date.now().toString(36), at:n, text, photos:SG_.photos, done:[], fail:false};
+  SG_.pending.unshift(q); SG_.draft=''; SG_.photos=[]; SG_.filter='all';
+  sgRender_(); sgUpload_(q);   // 화면엔 바로 보이고, 실제 업로드는 뒤에서 조용히
+}
+async function sgUpload_(q){
   try{
-    const photos=[];
-    for(const x of SG_.photos){ const r=await apiPostBig_('suggestPhoto',{user:state.user, image:await blob64_(x.big), thumb:await blob64_(x.th)}, 90000); if(r&&r.ok) photos.push(r.photo); else throw new Error('사진 '+(photos.length+1)+'장째를 올리지 못했어요: '+((r&&r.error)||'다시 시도해 주세요')); }
-    const r=await apiPost('suggestAdd',{user:state.user, text, photos});
+    // 사진은 동시에 올리고, 이미 올라간 사진은 다시 올리지 않음
+    await Promise.all(q.photos.map(async(x,i)=>{
+      if(q.done[i]) return;
+      const r=await apiPostBig_('suggestPhoto',{user:state.user, image:await blob64_(x.big), thumb:await blob64_(x.th)}, 90000);
+      if(!(r&&r.ok)) throw new Error((r&&r.error)||'사진을 올리지 못했어요');
+      q.done[i]=r.photo;
+      SG_IMG_[r.photo.t]=x.url;   // 방금 올린 사진은 다시 받지 않고 내 화면 사진을 그대로 씀
+      blob64_(x.big).then(d=>{ SG_IMG_[r.photo.f]='data:image/jpeg;base64,'+d; });
+    }));
+    const r=await apiPostBig_('suggestAdd',{user:state.user, text:q.text, photos:q.done}, 60000);
     if(!r||!r.ok) throw new Error((r&&r.error)||'올리지 못했어요');
-    SG_.draft=''; SG_.photos=[]; SG_.filter='all'; SG_.hl=r.id; toast('익명으로 올렸어요. 고마워요!');
-  }catch(e){ toast(e.message); }
-  finally{ SG_.busy=false; await sgLoad_(); }
+    SG_.pending=SG_.pending.filter(x=>x!==q);
+    await sgLoad_();
+  }catch(e){
+    q.fail=true; q.err=e.message; toast('건의사항을 올리지 못했어요. 글은 남아 있으니 "다시 올리기"를 눌러 주세요');
+    if(document.getElementById('suggestOverlay').classList.contains('show')) sgRender_();
+  }
 }
 
 // ===== 앱 관리 (관리자): 회원 관리 · 통계 분석 · AI 사용량 =====
