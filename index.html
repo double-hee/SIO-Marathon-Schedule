@@ -1268,6 +1268,7 @@
         <p class="sub" style="margin:0 0 10px">내 기록·목표·주간 계획을 내 제미나이에 보내 진단과 조정 의견을 받아요. 결과는 참고용이고, 계획은 내가 고른 대로 유지돼요.</p>
         <div style="display:flex; gap:8px">
           <button class="btn dark" type="button" id="aiRun" style="flex:1">AI 분석 받기</button>
+          <button class="btn" type="button" id="aiExport">내 AI로 내보내기</button>
         </div>
         <div class="ai-quota" id="aiQuota"></div>
         <div id="aiOut"></div>
@@ -7915,6 +7916,18 @@ function renderAiState(){ const k=gemKey(), left=adminLeft();
   $('aiRun').disabled=false; $('aiRun').textContent = k||left ? 'AI 분석 받기' : '오늘 관리자 키 다 씀 · 내 키 넣기';
   const q=$('aiQuota'); if(q) q.innerHTML = k ? '내 제미나이 키로 분석해요. 횟수 제한은 구글 무료 한도만큼이에요.' : (unl ? '<b>관리자 키</b>로 분석해요. 관리자는 횟수 제한이 없어요.' : `내 키가 없어서 <b>관리자 키</b>로 분석해요. 크루 전체가 나눠 쓰는 키라 <b>한 사람당 하루 ${ADMIN_DAILY}번</b>까지예요. 더 쓰려면 <b>설정 → AI 키 설정</b>에서 내 키를 넣어 주세요.`); }
 $('setAiKeyBtn').onclick=openKeySheet;
+// 내 AI(ChatGPT·Claude·Gemini 앱 등)로 보낼 글: 목표·기록·주간 계획·가민 상세까지 한 번에 복사하거나 공유
+$('aiExport').onclick=()=>{
+  const gm=(state.garmin||[]).includes(ME), text=aiPrompt(gm, true);
+  sheet(`<div class="sheet-h"><h3>내 AI로 내보내기</h3><button class="x" type="button" id="sX" aria-label="닫기">✕</button></div>
+    <p class="sub" style="margin:0 0 10px; line-height:1.6">목표, 기록, 주간 계획${gm?', 가민 러닝 상세':''}를 한 번에 정리했어요. 복사해서 ChatGPT·Claude·Gemini 같은 AI에 붙여 넣거나, 공유로 AI 앱에 바로 보내세요. 보낸 내용은 그 AI 서비스의 정책을 따라요.</p>
+    <textarea class="in" id="aiExTxt" readonly style="width:100%; height:220px; font-size:12px; line-height:1.5">${esc(text)}</textarea>
+    <div class="acts" style="margin-top:10px"><button class="btn" type="button" id="aiExCopy">복사</button>${navigator.share?'<button class="btn pri" type="button" id="aiExShare">공유</button>':''}</div>`,()=>{
+    $('sX').onclick=closeSheet;
+    $('aiExCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(text); toast('복사했어요. AI 앱에 붙여 넣으세요'); }catch(e){ const t=$('aiExTxt'); t.focus(); t.select(); document.execCommand('copy'); toast('복사했어요'); } };
+    const sh=$('aiExShare'); if(sh) sh.onclick=async()=>{ try{ await navigator.share({title:'내 러닝 훈련 분석 요청', text}); }catch(e){} };
+  });
+};
 $('gmAiOn').onchange=e=>{ P.gmAi={on:e.target.checked, at:new Date().toISOString()}; save(); toast(e.target.checked?'가민 기록을 AI 코칭에 함께 쓰기로 했어요 (관리자 키로 분석할 때만)':'이제 가민 기록은 AI로 보내지 않아요'); };
 function openKeySheet(){ const k=gemKey(), m=gemModel();
   sheet(`<div class="sheet-h"><h3>제미나이 AI 연결</h3><button class="x" type="button" id="sX" aria-label="닫기">✕</button></div>
@@ -7954,7 +7967,8 @@ async function gemini(prompt, key, model, json=true, retried=false){
 }
 // 가민 기록은 회원이 동의(P.gmAi.on)하고 '관리자 키(유료 등급, 학습에 안 쓰임)'로 보낼 때만 AI에 넣음. 아니면 완료 여부만
 window.tpAiPrompt_=(g)=>aiPrompt(g);
-function aiPrompt(useGarmin){
+window.tpForceAiChange_=()=>{ if(P&&P.ai) P.ai.hash=''; };
+function aiPrompt(useGarmin, forExport){
   const tg=P.target, z=zones(), recs=REC_KINDS.map(x=>({lab:x.lab,...P.recs[x.k]})).filter(r=>r.sec);
   const recent=MY_RECORDS.slice(0,10).map(r=>`${r.date} ${r.raceName} ${r.event} ${r.result}`).join('\n');
   const wk=P.weeks.map(w=>`${w.no}주(${w.mon}~, ${w.phase}): `+w.days.filter(d=>d.type!=='none').map(d=>`${DOW[dow0(new Date(d.date))]} ${d.type==='rest'?'휴식':d.title}${d.done?(d.garminId&&!useGarmin?' [완료]':` [완료 ${d.actKm}km${d.actMin?' '+d.actMin+'분':''}${d.garminId&&d.note?' '+String(d.note).replace('⌚ 가민 · ',''):''}]`):''}`).join(', ')).join('\n');
@@ -7969,8 +7983,13 @@ function aiPrompt(useGarmin){
 ${recent}
 [주간 계획과 완료 현황]
 ${wk}${ex}${dx}
-다음 JSON 하나로만 답해:
-{"summary":"현재 상태 진단 2~3문장","goal":{"sec":추천 목표 기록 초,"reason":"한 문장"},"risks":["부상·과훈련 위험 최대 3개"],"adjust":["이번 주와 다음 주 계획에서 바꿀 점 최대 4개, 요일과 거리 포함"],"race":"대회 당일 운영 조언 1~2문장"}`;
+${forExport ? `위 정보를 보고 다음을 알려줘:
+1. 현재 상태 진단 (2~3문장)
+2. 목표 기록이 현실적인지, 추천 목표 기록과 이유
+3. 부상·과훈련 위험 (최대 3개)
+4. 이번 주와 다음 주 계획에서 바꿀 점 (요일과 거리 포함, 최대 4개)
+5. 대회 당일 페이스 운영 조언` : `다음 JSON 하나로만 답해:`}
+${forExport?'':'{"summary":"현재 상태 진단 2~3문장","goal":{"sec":추천 목표 기록 초,"reason":"한 문장"},"risks":["부상·과훈련 위험 최대 3개"],"adjust":["이번 주와 다음 주 계획에서 바꿀 점 최대 4개, 요일과 거리 포함"],"race":"대회 당일 운영 조언 1~2문장"}'}`;
 }
 function renderAiOut(){ const a=P.ai; if(!a){ $('aiOut').innerHTML=''; return; } const r=a.result;
   $('aiOut').innerHTML=`<div class="ai-out">${a.admin?`<div class="hint" style="margin-top:4px">관리자 키 사용 · 오늘 ${adminLeft()}번 남음</div>`:''}
@@ -8003,13 +8022,18 @@ $('aiRun').onclick=()=>{
   }
   runAi_();
 };
+// 같은 날, 보내는 내용(계획·기록·가민)이 그대로면 AI를 다시 부르지 않고 저장된 결과를 보여 줌 (비용·횟수 절약)
+function strHash_(t){ let h=5381; for(let i=0;i<t.length;i++) h=((h<<5)+h+t.charCodeAt(i))|0; return (h>>>0).toString(36)+'.'+t.length; }
 async function runAi_(){
   const key=gemKey(), model=gemModel();
+  const prompt = key ? aiPrompt() : aiPrompt(!!(P.gmAi&&P.gmAi.on) && (state.garmin||[]).includes(ME));
+  const h=strHash_((key?'k:':'a:')+prompt), today=ymd(TODAY);
+  if(P.ai && P.ai.day===today && P.ai.hash===h){ renderAiOut(); toast('오늘 같은 내용으로 이미 분석했어요. 저장된 결과를 보여 드려요'); $('aiOut').scrollIntoView({behavior:'smooth',block:'nearest'}); return; }
   if(!key && adminLeft()<=0){ openKeySheet(); return; }
   $('aiRun').disabled=true; $('aiRun').textContent='분석하는 중…'; $('aiOut').innerHTML='';
   try{
-    if(!key){ const r=await adminGemini(aiPrompt(!!(P.gmAi&&P.gmAi.on) && (state.garmin||[]).includes(ME))); P.ai={at:new Date().toISOString(), model:'관리자 키', result:r.result, admin:true}; save(); renderAiOut(); return; }
-    const result=await gemini(aiPrompt(), key, model); P.ai={at:new Date().toISOString(), model, result}; save(); renderAiOut(); }
+    if(!key){ const r=await adminGemini(prompt); P.ai={at:new Date().toISOString(), day:today, hash:h, model:'관리자 키', result:r.result, admin:true}; save(); renderAiOut(); return; }
+    const result=await gemini(prompt, key, model); P.ai={at:new Date().toISOString(), day:today, hash:h, model, result}; save(); renderAiOut(); }
   catch(e){ $('aiOut').innerHTML=`<div class="ai-err">${esc(e.message)}</div>`; }
   finally{ renderAiState(); }
 }
