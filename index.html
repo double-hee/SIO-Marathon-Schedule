@@ -276,6 +276,50 @@
 
   /* 회원 관리 */
   .mm-add{display:flex; gap:8px; margin-bottom:10px;}
+
+  /* 건의사항 */
+  #suggestOverlay .modal{max-width:560px;}
+  .sg .btn{display:inline-flex; align-items:center; justify-content:center; height:40px; padding:0 16px; border-radius:10px; border:1px solid #d9d3c8; background:#fff; color:#1d2a44; font:inherit; font-weight:700; font-size:14px; cursor:pointer;}
+  .sg .btn.sm{height:34px; padding:0 12px; font-size:13px;}
+  .sg .btn.pri{background:#d9472b; border-color:#d9472b; color:#fff;}
+  .sg .btn:disabled{opacity:.6;}
+  .sg .chip{height:32px; padding:0 12px; border-radius:999px; border:1px solid #d9d3c8; background:#fff; font-size:13px; font-weight:700; color:#4a453e; cursor:pointer;}
+  .sg .chip.on{background:#1d2a44; color:#fff; border-color:transparent;}
+  .adm-row select, .sg-admin select{padding:0 8px;}
+  .sg-dot{display:inline-block; width:8px; height:8px; border-radius:50%; background:#e5483a; margin-left:5px; vertical-align:top;}
+  .sg-new{font-style:normal; font-size:11px; background:#e5483a; color:#fff; border-radius:999px; padding:1px 7px; margin-left:4px; vertical-align:middle;}
+  .sg-write{margin:12px 0 14px; padding:12px; border-radius:14px; background:#f6f4ef;}
+  .sg-write textarea{width:100%; min-height:90px; border-radius:10px; border:1px solid #d9d3c8; padding:10px; font:inherit; resize:vertical; background:#fff;}
+  .sg-ph{display:flex; gap:8px; flex-wrap:wrap; margin:8px 0;}
+  .sg-ph .th{position:relative; width:64px; height:64px; border-radius:10px; overflow:hidden; background:#e9e4da;}
+  .sg-ph .th img{width:100%; height:100%; object-fit:cover; display:block; cursor:pointer;}
+  .sg-ph .th button{position:absolute; top:2px; right:2px; width:20px; height:20px; border-radius:50%; border:0; background:rgba(0,0,0,.6); color:#fff; font-size:12px; line-height:20px; padding:0; cursor:pointer;}
+  .sg-add{width:64px; height:64px; border-radius:10px; border:1.5px dashed #b9b2a6; background:#fff; color:#7a7368; font-size:12px; cursor:pointer;}
+  .sg-acts{display:flex; gap:8px; justify-content:flex-end;}
+  .sg-filter{display:flex; gap:6px; flex-wrap:wrap; margin:4px 0 10px;}
+  .sg-post{border:1px solid #e6e1d8; border-radius:14px; padding:12px 14px; margin-bottom:10px; background:#fff;}
+  .sg-post.hl{box-shadow:0 0 0 2px #2f6fd6;}
+  .sg-meta{display:flex; align-items:center; gap:8px; font-size:12px; color:#8a8378; margin-bottom:6px;}
+  .sg-st{font-size:11.5px; font-weight:800; border-radius:999px; padding:2px 8px; background:#eef2fb; color:#2f4f9a;}
+  .sg-st.review{background:#FFF1E0; color:#8a4b00;} .sg-st.done{background:#EAF4EE; color:#24563b;} .sg-st.hold{background:#efebe4; color:#6b6458;}
+  .sg-text{white-space:pre-wrap; word-break:break-word; font-size:14.5px; line-height:1.6;}
+  .sg-reply{margin-top:10px; padding:10px 12px; border-radius:10px; background:#EAF1FD; border-left:4px solid #2f6fd6;}
+  .sg-reply b{display:block; font-size:12.5px; color:#2f4f9a; margin-bottom:4px;}
+  .sg-reply div{white-space:pre-wrap; font-size:14px; line-height:1.55;}
+  .sg-foot{display:flex; gap:12px; align-items:center; margin-top:8px; font-size:13px;}
+  .sg-foot button{border:0; background:none; color:#6b6458; font:inherit; font-size:13px; padding:0; cursor:pointer;}
+  .sg-foot .del{color:#b23a2b; margin-left:auto;}
+  .sg-cmts{margin-top:8px; border-top:1px dashed #e6e1d8; padding-top:8px;}
+  .sg-cmt{font-size:13.5px; line-height:1.5; padding:6px 0; border-bottom:1px solid #f2efe9; display:flex; gap:8px;}
+  .sg-cmt span{flex:1; white-space:pre-wrap; word-break:break-word;} .sg-cmt small{color:#9a9388; white-space:nowrap;}
+  .sg-cmt button{border:0; background:none; color:#b23a2b; font-size:12px; padding:0; cursor:pointer;}
+  .sg-cin{display:flex; gap:6px; margin-top:8px;} .sg-cin input{flex:1; height:36px; border-radius:8px; border:1px solid #d9d3c8; padding:0 10px; font:inherit;}
+  .sg-admin{margin-top:10px; padding-top:10px; border-top:1px solid #e6e1d8; display:grid; gap:6px;}
+  .sg-admin textarea{width:100%; min-height:60px; border-radius:8px; border:1px solid #d9d3c8; padding:8px; font:inherit;}
+  .sg-admin .row{display:flex; gap:6px; align-items:center; flex-wrap:wrap;}
+  .sg-admin select{height:34px; border-radius:8px; border:1px solid #d9d3c8; font:inherit;}
+  .sg-lb{position:fixed; inset:0; background:rgba(0,0,0,.85); z-index:200; display:flex; align-items:center; justify-content:center;}
+  .sg-lb img{max-width:96vw; max-height:90vh;}
   /* 앱 관리 */
   #adminOverlay .modal{max-width:560px;}
   .adm h2{margin:0 0 4px;}
@@ -1869,6 +1913,15 @@
   </div>
 </div>
 
+<!-- 건의사항 (익명 게시판) -->
+<div class="overlay" id="suggestOverlay">
+  <div class="modal modal-wrap sg">
+    <button class="modal-close" data-close="suggestOverlay">✕</button>
+    <h2>건의사항</h2>
+    <div class="sub">이름 없이 익명으로 올라가요. 관리자도 누가 썼는지 알 수 없어요.</div>
+    <div id="sgBody"></div>
+  </div>
+</div>
 <!-- 앱 관리 (관리자) -->
 <div class="overlay" id="adminOverlay">
   <div class="modal modal-wrap adm">
@@ -2393,6 +2446,7 @@ async function loadAll(background){
     state.admins = data.admins || [];
     state.garmin = data.garmin || [];
     state.garminClient = data.garminClient || '';
+    state.suggestLatest = data.suggestLatest || '';
     // 방금 가민을 연결/해제했는데 그 전에 출발한 불러오기 응답이 늦게 오면 옛 상태로 덮이지 않게
     try{ const g=JSON.parse(localStorage.getItem('sio-garmin-linkstate')||'null');
       if(g && g.user===state.user && Date.now()-g.at<10*60000){ const has=state.garmin.includes(g.user);
@@ -2522,6 +2576,7 @@ function applyDeepLink_(){
   try{ history.replaceState(history.state, '', location.pathname+location.search); }catch(e){}
   const q=new URLSearchParams(h), click=sel=>{ const el=document.querySelector(sel); if(el) el.click(); };
   if(q.get('tab')==='races'){ click('.tab-btn[data-tab="races"]'); return; }
+  if(q.get('suggest')){ sgOpen_(q.get('suggest')); return; }
   const race=q.get('race')||q.get('track');
   if(race){
     if(!state.races.some(r=>r.id===race)){ toast('공유받은 대회를 찾지 못했어요'); return; }
@@ -2549,7 +2604,8 @@ function enterApp(){ setTimeout(()=>{ try{ trackVisit_(); }catch(e){} },0);
 
 function updateAdminUI(){
   document.getElementById('adminAddRaceBtn').style.display = isAdmin_() ? 'block' : 'none';
-  document.getElementById('memberMgrBtn').style.display = isAdmin_() ? 'block' : 'none';
+  { const mb=document.getElementById('memberMgrBtn'); mb.style.display = state.user ? 'block' : 'none';
+    mb.innerHTML = isAdmin_() ? `🛠 앱 관리${sgHasNew_()?'<i class="sg-dot"></i>':''}` : '💬 건의사항'; }
 }
 
 /* ================= 탭 전환 ================= */
@@ -4597,6 +4653,73 @@ const AI_KINDS_LABEL_={total:'종합 분석', goal:'목표 분석', plan:'계획
   el.addEventListener('input',()=>{ clearTimeout(tm); tm=setTimeout(()=>trackSearch_(el.value),2000); });
   el.addEventListener('change',()=>{ clearTimeout(tm); trackSearch_(el.value); }); });
 
+// ===== 건의사항 (익명) =====
+const SG_SEEN_='sio-suggest-seen', SG_ST_={open:'접수', review:'검토 중', done:'반영 완료', hold:'보류'};
+let SG_={posts:[], admin:false, open:{}, filter:'all', photos:[], hl:'', busy:false};
+const SG_IMG_={};
+function sgHasNew_(){ if(!isAdmin_()) return false; let seen=''; try{ seen=localStorage.getItem(SG_SEEN_)||''; }catch(e){} return !!state.suggestLatest && state.suggestLatest>seen; }
+function sgMarkSeen_(){ const t=SG_.posts.reduce((m,p)=>p.at>m?p.at:m,''); if(t){ try{ localStorage.setItem(SG_SEEN_, t); }catch(e){} } if(typeof updateAdminUI==='function') updateAdminUI(); }
+async function sgOpen_(hl){ SG_.hl=hl||''; if(hl) SG_.open[hl]=true; open_('suggestOverlay'); sgRender_(true); await sgLoad_(); }
+async function sgLoad_(){ const r=await apiPost('suggestList',{user:state.user}); if(r&&r.ok){ SG_.posts=r.posts; SG_.admin=r.admin; if(SG_.admin) sgMarkSeen_(); } else SG_.err=(r&&r.error)||'불러오지 못했어요'; sgRender_(); if(SG_.hl){ const el=document.getElementById('sg_'+SG_.hl); if(el) el.scrollIntoView({block:'center'}); } }
+const sgTime_=t=>{ const d=new Date(String(t).replace(' ','T')+'+09:00'); if(isNaN(d)) return ''; const m=Math.round((Date.now()-d)/60000); return m<1?'방금':m<60?`${m}분 전`:m<1440?`${Math.round(m/60)}시간 전`:`${d.getMonth()+1}/${d.getDate()}`; };
+async function sgImg_(fid){ if(SG_IMG_[fid]) return SG_IMG_[fid]; const r=await apiPost('getSuggestPhoto',{user:state.user, fileId:fid}); if(r&&r.ok){ SG_IMG_[fid]='data:image/jpeg;base64,'+r.data; return SG_IMG_[fid]; } return ''; }
+function sgRender_(loading){
+  const b=document.getElementById('sgBody'), esc2=escapeHtml;
+  const list=SG_.posts.filter(p=>SG_.filter==='all'||(SG_.filter==='mine'?p.mine:p.status===SG_.filter));
+  const cnt=k=>SG_.posts.filter(p=>k==='mine'?p.mine:p.status===k).length;
+  b.innerHTML=`<div class="sg-write">
+      <textarea id="sgText" maxlength="2000" placeholder="앱에 바라는 점, 불편한 점, 고장 난 곳을 편하게 적어 주세요">${esc2(SG_.draft||'')}</textarea>
+      <div class="sg-ph" id="sgPh">${SG_.photos.map((x,i)=>`<div class="th"><img src="${x.url}" alt=""><button type="button" data-rm="${i}" aria-label="빼기">✕</button></div>`).join('')}${SG_.photos.length<3?'<button type="button" class="sg-add" id="sgAddPh">＋ 사진<br>(3장까지)</button>':''}</div>
+      <input type="file" id="sgFile" accept="image/*" multiple hidden>
+      <div class="sg-acts"><button class="btn pri" type="button" id="sgSend">${SG_.busy?'올리는 중…':'익명으로 올리기'}</button></div>
+    </div>
+    <div class="sg-filter per-chips">${[['all','전체 '+SG_.posts.length],['open','접수 '+cnt('open')],['review','검토 중 '+cnt('review')],['done','반영 완료 '+cnt('done')],['mine','내 글 '+cnt('mine')]].map(([k,l])=>`<button type="button" class="chip${SG_.filter===k?' on':''}" data-f="${k}">${l}</button>`).join('')}</div>
+    ${loading&&!SG_.posts.length?'<div class="adm-empty">불러오는 중…</div>':SG_.err&&!SG_.posts.length?`<div class="adm-empty">${esc2(SG_.err)}</div>`:!list.length?'<div class="adm-empty">아직 글이 없어요</div>':''}
+    ${list.map(p=>`<div class="sg-post${p.id===SG_.hl?' hl':''}" id="sg_${p.id}">
+      <div class="sg-meta"><span class="sg-st ${p.status}">${SG_ST_[p.status]||'접수'}</span><span>익명${p.mine?' (내 글)':''}</span><span>${sgTime_(p.at)}</span></div>
+      <div class="sg-text">${esc2(p.text)}</div>
+      ${p.photos.length?`<div class="sg-ph">${p.photos.map(x=>`<div class="th"><img data-thumb="${x.t}" data-full="${x.f}" alt="첨부 사진"></div>`).join('')}</div>`:''}
+      ${p.reply?`<div class="sg-reply"><b>🛠 관리자 공식 답변 · ${sgTime_(p.replyAt)}</b><div>${esc2(p.reply)}</div></div>`:''}
+      <div class="sg-foot"><button type="button" data-tg="${p.id}">💬 댓글 ${p.comments.length}</button>${p.mine||SG_.admin?`<button type="button" class="del" data-del="${p.id}">삭제</button>`:''}</div>
+      ${SG_.open[p.id]?`<div class="sg-cmts">${p.comments.map(c=>`<div class="sg-cmt"><span>${esc2(c.text)}</span><small>${sgTime_(c.at)}</small>${c.mine||SG_.admin?`<button type="button" data-del="${c.id}">삭제</button>`:''}</div>`).join('')}
+        <div class="sg-cin"><input id="sgc_${p.id}" maxlength="1000" placeholder="익명 댓글"><button class="btn sm" type="button" data-cm="${p.id}">등록</button></div></div>`:''}
+      ${SG_.admin?`<div class="sg-admin"><textarea id="sgr_${p.id}" placeholder="공식 답변 (모두에게 '관리자 공식 답변'으로 보여요)">${esc2(p.reply)}</textarea>
+        <div class="row"><select data-st="${p.id}">${Object.entries(SG_ST_).map(([k,l])=>`<option value="${k}" ${p.status===k?'selected':''}>${l}</option>`).join('')}</select><button class="btn sm pri" type="button" data-rp="${p.id}">${p.reply?'답변 고치기':'공식 답변 달기'}</button></div></div>`:''}
+    </div>`).join('')}`;
+  // 썸네일 불러오기
+  b.querySelectorAll('img[data-thumb]').forEach(async im=>{ im.src=await sgImg_(im.dataset.thumb); });
+  const ta=document.getElementById('sgText'); ta.oninput=()=>{ SG_.draft=ta.value; };
+  const fi=document.getElementById('sgFile'), ap=document.getElementById('sgAddPh'); if(ap) ap.onclick=()=>fi.click();
+  fi.onchange=async()=>{ const files=[...fi.files].slice(0,3-SG_.photos.length); for(const f of files){ try{ const big=await compressImage_(f,1600,0.8), th=await compressImage_(f,320,0.7); SG_.photos.push({big, th, url:URL.createObjectURL(th)}); }catch(e){ toast('사진을 읽지 못했어요'); } } fi.value=''; sgRender_(); };
+  b.onclick=async e=>{
+    const t=e.target;
+    const rm=t.closest('[data-rm]'); if(rm){ SG_.photos.splice(+rm.dataset.rm,1); sgRender_(); return; }
+    const f=t.closest('[data-f]'); if(f){ SG_.filter=f.dataset.f; sgRender_(); return; }
+    const tg=t.closest('[data-tg]'); if(tg){ SG_.open[tg.dataset.tg]=!SG_.open[tg.dataset.tg]; sgRender_(); return; }
+    const im=t.closest('img[data-full]'); if(im){ const lb=document.createElement('div'); lb.className='sg-lb'; lb.innerHTML='<img alt="">'; lb.onclick=()=>lb.remove(); document.body.appendChild(lb); lb.firstChild.src=im.src; lb.firstChild.src=await sgImg_(im.dataset.full)||im.src; return; }
+    if(t.id==='sgSend'){ await sgSend_(); return; }
+    const cm=t.closest('[data-cm]'); if(cm){ const id=cm.dataset.cm, inp=document.getElementById('sgc_'+id), text=inp.value.trim(); if(!text) return; cm.disabled=true;
+      const r=await apiPost('suggestComment',{user:state.user, parentId:id, text}); if(r&&r.ok){ SG_.open[id]=true; await sgLoad_(); } else { cm.disabled=false; toast((r&&r.error)||'등록하지 못했어요'); } return; }
+    const del=t.closest('[data-del]'); if(del){ if(!confirm('지울까요? 되돌릴 수 없어요')) return; const r=await apiPost('suggestDelete',{user:state.user, id:del.dataset.del}); if(r&&r.ok){ toast('지웠어요'); await sgLoad_(); } else toast((r&&r.error)||'지우지 못했어요'); return; }
+    const rp=t.closest('[data-rp]'); if(rp){ const id=rp.dataset.rp, reply=document.getElementById('sgr_'+id).value.trim(); rp.disabled=true;
+      const r=await apiPost('suggestReply',{user:state.user, id, reply}); if(r&&r.ok){ toast(reply?'공식 답변을 달았어요':'답변을 지웠어요'); await sgLoad_(); } else { rp.disabled=false; toast((r&&r.error)||'저장하지 못했어요'); } return; }
+  };
+  b.onchange=async e=>{ const st=e.target.closest('[data-st]'); if(!st) return; const r=await apiPost('suggestStatus',{user:state.user, id:st.dataset.st, status:st.value}); if(r&&r.ok){ toast('상태를 바꿨어요'); await sgLoad_(); } else toast((r&&r.error)||'바꾸지 못했어요'); };
+}
+const blob64_=b=>new Promise((res,rej)=>{ const fr=new FileReader(); fr.onload=()=>res(String(fr.result).split(',')[1]); fr.onerror=rej; fr.readAsDataURL(b); });
+async function sgSend_(){
+  const text=(document.getElementById('sgText').value||'').trim(); if(!text){ toast('내용을 써 주세요'); return; } if(SG_.busy) return;
+  SG_.busy=true; sgRender_();
+  try{
+    const photos=[];
+    for(const x of SG_.photos){ const r=await apiPost('suggestPhoto',{user:state.user, image:await blob64_(x.big), thumb:await blob64_(x.th)}); if(r&&r.ok) photos.push(r.photo); else throw new Error((r&&r.error)||'사진을 올리지 못했어요'); }
+    const r=await apiPost('suggestAdd',{user:state.user, text, photos});
+    if(!r||!r.ok) throw new Error((r&&r.error)||'올리지 못했어요');
+    SG_.draft=''; SG_.photos=[]; SG_.filter='all'; SG_.hl=r.id; toast('익명으로 올렸어요. 고마워요!');
+  }catch(e){ toast(e.message); }
+  finally{ SG_.busy=false; await sgLoad_(); }
+}
+
 // ===== 앱 관리 (관리자): 회원 관리 · 통계 분석 · AI 사용량 =====
 let ADM_={view:'menu', year:'', noAdmin:false, data:null};
 const KRW_=1400;
@@ -4615,6 +4738,7 @@ function admRender_(){
       <div class="adm-menu">
         <button type="button" data-adm="members"><span class="ic">👥</span><span><b>회원 관리</b><small>회원 추가·이름 수정·합치기·삭제, 관리자 지정</small></span></button>
         <button type="button" data-adm="stats"><span class="ic">📊</span><span><b>통계 분석</b><small>접속 통계, 많이 쓰는 기능, 가민 연동 수, 상위 검색어</small></span></button>
+        <button type="button" data-adm="suggest"><span class="ic">💬</span><span><b>건의사항${sgHasNew_()?' <i class="sg-new">새 글</i>':''}</b><small>회원 의견 확인, 공식 답변·처리 상태</small></span></button>
         <button type="button" data-adm="ai"><span class="ic">🤖</span><span><b>AI 사용량</b><small>총 사용량과 월·연 예상 비용, 회원별 사용량</small></span></button>
       </div>`;
   }else if(!D){ b.innerHTML=back+'<div class="adm-empty">불러오는 중…</div>'; }
@@ -4674,6 +4798,7 @@ function admRender_(){
   }
   b.onclick=e=>{ const a=e.target.closest('[data-adm]'); if(!a) return; const v=a.dataset.adm;
     if(v==='members'){ close_('adminOverlay'); openMemberMgr_(); return; }
+    if(v==='suggest'){ close_('adminOverlay'); sgOpen_(); return; }
     ADM_.view=v; admRender_(); if(v!=='menu' && !ADM_.data) admLoad_(); };
   const ys=$id_('admYear'); if(ys) ys.onchange=()=>{ ADM_.year=ys.value; ADM_.data=null; admRender_(); admLoad_(); };
   const na=$id_('admNoAdmin'); if(na) na.onchange=()=>{ ADM_.noAdmin=na.checked; admRender_(); };
@@ -5056,7 +5181,7 @@ async function refreshAfterMemberChange_(){
   renderMemberMgr_();
 }
 
-document.getElementById('memberMgrBtn').addEventListener('click', ()=>{ admOpen_('menu'); });
+document.getElementById('memberMgrBtn').addEventListener('click', ()=>{ if(isAdmin_()) admOpen_('menu'); else sgOpen_(); });
 function openMemberMgr_(){
   mmOpenName_ = null; mmFilter_ = 'all';
   document.getElementById('mmSearch').value = '';
