@@ -7146,6 +7146,7 @@ if('serviceWorker' in navigator){
   const setSub = () => { $('trkSub').textContent = SUBBASE+' · 참가자 '+(RUNNERS.length+MISSING.filter(m=>m.state!=='found').length)+'명'; };
   const evKey = id => 'sio-trk-ev-'+id;
   const PROV = () => PROVIDERS[EV&&EV.provider] || PROVIDERS.myresult;
+  let LASTIDLE=0;
   const raceOver = () => tzNow_(TZ).date > RACE_DAY;
 
   // ----- 분석 -----
@@ -7554,7 +7555,8 @@ if('serviceWorker' in navigator){
       async record(r){ const {m,via}=await mrRecord(r.bib); return {start:m.start, dist:m.dist, name:m.name, marks:m.marks, rows:m.rows, via}; } },
     spct:{ label:'SPCT', poll:60, hasStart:true,
       async record(r,fresh){ const j=await gas({action:'record',provider:'spct',event:String(EV.id),bib:r.bib,ref:r.ref||'',...(fresh?{fresh:'1'}:{})}); return {...j.record, via:'Apps Script'}; } },
-    rtrt:{ label:'RTRT', poll:60, hasStart:true,   // 해외 대회(호놀룰루 등). 서버가 RTRT 공식 트래커와 같은 자료를 읽어 줌
+    rtrt:{ label:'RTRT', poll:5, hasStart:true,   // 5초마다 (서버가 같은 사람 기록을 몇 초 동안 모아서 RTRT에는 덜 물음). 아직 아무도 출발 전이면 30초마다
+      idlePoll:30,   // 해외 대회(호놀룰루 등). 서버가 RTRT 공식 트래커와 같은 자료를 읽어 줌
       preNote:'RTRT는 출발하면 기록이 나와요',
       async record(r,fresh){ const j=await gas({action:'record',provider:'rtrt',event:String(EV.id),bib:r.bib,ref:r.ref||'',...(fresh?{fresh:'1'}:{})}); if(j.record&&j.record.ref&&!r.ref) r.ref=j.record.ref; return {...j.record, via:'RTRT'}; } },
     sportstats:{ label:'SportStats', poll:0, linkOnly:true, async record(){ throw new Error('SportStats는 링크로만 연결돼요'); } },   // SportStats는 자동 접근을 허용하지 않아 앱이 기록을 읽지 않고 링크만 열어줘요
@@ -7842,7 +7844,8 @@ if('serviceWorker' in navigator){
     refreshTimer=setInterval(()=>{ if(!$('trackOverlay').classList.contains('show')){ stopTimers(); return; }
       const retry=MISSING.filter(m=>(m.state==='none'||m.state==='error') && Date.now()-(m.lastTry||0)>180000);   // 이름 검색 실패는 3분마다 다시
       if(retry.length) Promise.all(retry.map(m=>searchOne(m,SESSION))).then(()=>{ updateView(); refresh(); });
-      refresh(); }, PROV().poll*1000);
+      if(PROV().idlePoll && !RUNNERS.some(r=>r.start||(r.marks&&r.marks.length)) && Date.now()-(LASTIDLE||0)<PROV().idlePoll*1000) return;   // 출발 전엔 천천히
+      LASTIDLE=Date.now(); refresh(); }, PROV().poll*1000);
     refresh();
     findByName(my);
   }
@@ -7857,7 +7860,7 @@ if('serviceWorker' in navigator){
     startRace(b.dataset.race, true); const md=$('trackOverlay').querySelector('.modal'); if(md) md.scrollTop=0; });
   function renderSrcNote(){
     if(EV && EV.provider==='sportstats'){ $('trkSrcNote').textContent=`기록 대회: ${EV.name||EV.query||''} · SportStats — 링크로 연결돼요 (기록은 SportStats 사이트에서 확인).`; return; }
-    if(EV && EV.provider==='rtrt'){ $('trkSrcNote').innerHTML=`기록 대회: ${esc(EV.name||EV.query||'')} · RTRT ${esc(EV.id)}${EV.shared?' (관리자가 정함)':''} — ${PROV().poll}초마다 가져와요. 앱에서 안 보이면 <a href="${RTRT_URL(EV.id)}" target="_blank" rel="noopener">RTRT 공식 트래커</a>에서 확인하세요.`; return; }
+    if(EV && EV.provider==='rtrt'){ $('trkSrcNote').innerHTML=`기록 대회: ${esc(EV.name||EV.query||'')} · RTRT ${esc(EV.id)}${EV.shared?' (관리자가 정함)':''} — ${PROV().poll}초마다 가져와요 (출발 전엔 30초). 앱에서 안 보이면 <a href="${RTRT_URL(EV.id)}" target="_blank" rel="noopener">RTRT 공식 트래커</a>에서 확인하세요.`; return; }
     $('trkSrcNote').textContent = EV ? `기록 대회: ${EV.name||EV.query||''} · ${PROV().label} ${EV.id}번 — ${PROV().poll}초마다 가져와요${EV.provider!=='myresult'?' (Apps Script 경유)':''}.` : '';
   }
 
