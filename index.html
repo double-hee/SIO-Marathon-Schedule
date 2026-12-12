@@ -281,6 +281,8 @@
   .push-lost span{flex:1;} .push-lost b{color:#b23a2b;}
   .push-lost .go{flex:0 0 auto; white-space:nowrap; height:32px; padding:0 12px; border-radius:8px; border:0; background:#d9472b; color:#fff; font:inherit; font-weight:700; font-size:13px; cursor:pointer;}
   .push-lost .x{flex:0 0 auto; border:0; background:none; color:#8a6a40; font-size:15px; padding:4px; cursor:pointer;}
+  .ai-plan-tb{overflow-x:auto;} .ai-plan-tb table{width:100%; border-collapse:collapse; font-size:13px;} .ai-plan-tb th,.ai-plan-tb td{padding:5px 6px; border-bottom:1px solid #eee7dc; text-align:left; white-space:nowrap;} .ai-plan-tb th{font-size:12px; color:#7a7368;}
+  .ai-undo{display:flex; align-items:center; gap:8px; justify-content:space-between; margin-top:8px; padding:8px 10px; border-radius:10px; background:#f6f4ef;}
   .hrz summary{cursor:pointer; font-size:14px;} .hrz-in{display:grid; grid-template-columns:repeat(4,1fr); gap:6px;}
   .hrz-in label{display:flex; flex-direction:column; gap:3px; font-size:12px; font-weight:700; color:#6b6458;}
   .hrz-in input{width:100%; min-width:0; height:40px; box-sizing:border-box; border-radius:8px; border:1px solid #d9d3c8; padding:0 8px; font:inherit; font-size:16px;}
@@ -1429,6 +1431,8 @@
         <p class="sub">대회 기록과 실시 현황으로 목표를 이루기에 지금 계획이 타당한지 봐요. 의견대로 남은 주를 다시 짤 수 있어요.</p>
         <button class="btn dark block ai-go" type="button" data-ai="plan">계획 분석 받기</button>
         <button class="btn block ai-ex" type="button" data-ai="plan" style="margin-top:8px">내 AI로 내보내기 (복사·공유)</button>
+        <button class="btn block ai-paste" type="button" style="margin-top:8px">내 AI 답 붙여넣어 일정 넣기</button>
+        <div id="aiUndoBox"></div>
         <div class="ai-res" id="aiRes-plan"></div>
       </div>
       <div class="card ai-k" data-kind="exec">
@@ -8334,7 +8338,8 @@ function openEdit(wi,di){ const w=P.weeks[wi], d=w.days[di];
     <div class="field"><label class="lb" for="eSwap">같은 주 다른 요일과 바꾸기</label><select class="in" id="eSwap"><option value="-1">바꾸지 않음</option>${w.days.map((x,i)=>i===di||x.type==='race'||x.type==='none'?'':`<option value="${i}">${DOW[i]}요일 (${esc(x.title)})</option>`).join('')}</select></div>
     <div class="acts"><button class="btn" type="button" id="sCancel">취소</button><button class="btn pri" type="button" id="sOk">저장</button></div>`,()=>{
     $('sCancel').onclick=closeSheet; $('sOk').onclick=()=>{ const type=$('eType').value, km=type==='rest'?0:Math.max(0,parseFloat($('eKm').value)||0);
-      Object.assign(d,{type, km, title:type==='rest'?'휴식':`${{easy:'조깅',point:'포인트 훈련',long:'롱런'}[type]} ${km}km`, desc:$('eDesc').value.trim()});
+      const keep=d.steps&&type===d.type&&km===d.km;   // 종류·거리를 바꾸면 AI 단계(steps)는 더는 맞지 않으니 뺌
+      Object.assign(d,{type, km, title:keep?d.title:type==='rest'?'휴식':`${{easy:'조깅',point:'포인트 훈련',long:'롱런'}[type]} ${km}km`, desc:$('eDesc').value.trim()}); if(!keep) delete d.steps;
       const si=+$('eSwap').value; if(si>=0){ const o=w.days[si], a={...d,date:o.date}, b={...o,date:d.date}; w.days[si]=a; w.days[di]=b; }
       save(); closeSheet(); renderWeeks(); }; }); }
 $('replanBtn').onclick=()=>{ const cw=curWeekIdx();
@@ -8496,6 +8501,25 @@ ${recent}
 ${wk}${ex}${dx}
 ${aiAsk_(mode, since, wkTxt, useGarmin && dets.length)}`;
 }
+// ===== AI가 남은 기간 일정을 날짜별로 다 짜기 =====
+function aiPlanRange_(){   // 다시 짤 날짜: 오늘(아직 안 했으면)부터 대회 전날까지, 완료한 날 제외
+  const today=ymd(TODAY), race=P.target.date, out=[];
+  P.weeks.forEach(w=>w.days.forEach(d=>{ if(d.date>=today && d.date<race && !d.done) out.push(d.date); }));
+  return out;
+}
+function aiPlanSpec_(){
+  const z=zones(), dates=aiPlanRange_(); if(!dates.length) return '';
+  const mons=[...new Set(P.weeks.filter(w=>w.days.some(d=>dates.includes(d.date))).map(w=>w.mon))];
+  return `
+[남은 일정 새로 짜기] 목표 기록을 이루기 위해 ${dates[0]}부터 대회 전날 ${dates[dates.length-1]}까지 ${dates.length}일을 날짜마다 하나씩 빠짐없이 새로 짜. 대회 날(${P.target.date})과 이미 완료한 날은 앱이 그대로 두니 넣지 마.
+- 주당 훈련 횟수와 주간 거리는 지금 계획에 얽매이지 말고 목표 달성에 필요한 만큼 정해 (주 7회, 주간 거리 대폭 증가도 가능). 단 주간 거리 증가는 한 주에 10~15% 안팎, 3~4주마다 회복 주, 대회 전 2~3주 테이퍼링을 지켜.
+- 페이스 기준(목표 ${fmtT(P.goalSec)}): 조깅 ${fmtP(z.easy)}, 마라톤 페이스 ${fmtP(z.mp)}, 템포 ${fmtP(z.tempo)}, 인터벌 ${fmtP(z.interval)} /km. 최근 실제 기록이 이 기준과 다르면 맞춰 조정해.
+- type은 easy(조깅·회복), long(롱런), point(인터벌·템포·마라톤 페이스 등 강도 훈련), rest(휴식) 중 하나. km는 그날 총거리(휴식 0).
+- title은 12자 안팎 (예: "조깅 10km", "롱런 30km", "인터벌 1km × 6", "템포런 8km", "마라톤 페이스 16km"), desc는 페이스가 들어간 한 문장.
+- point와 long은 steps로 단계를 적어 (워치로 보낼 때 씀): {"km":거리,"p":"W|E|M|T|I|C"} 또는 {"sec":초,"p":"R"} 또는 {"rep":반복 횟수,"steps":[...]}. W 워밍업, E 조깅, M 마라톤 페이스, T 템포, I 인터벌, R 회복(걷기·천천히), C 쿨다운. easy와 rest는 steps 생략.
+- phases에는 각 주 월요일(${mons.join(', ')})마다 단계 이름(구축기, 최고 훈련량, 회복 주, 테이퍼링, 대회 주 중 하나)을 적어.`;
+}
+const AI_PLAN_SCHEMA_=`"phases":{"월요일 날짜":"단계"},"plan":[{"date":"YYYY-MM-DD","type":"easy|long|point|rest","title":"제목","km":숫자,"desc":"한 문장","steps":[...]}]`;
 function aiAsk_(mode, since, wkTxt, hasG){
   const today=ymd(TODAY);
   const per=`분석 기간은 ${wkTxt} (${since} ~ ${today})이야.`;
@@ -8504,7 +8528,11 @@ function aiAsk_(mode, since, wkTxt, hasG){
 2. 목표 기록이 현실적인지, 추천 목표 기록과 이유
 3. 부상·과훈련 위험 (최대 3개)
 4. 이번 주와 다음 주 계획에서 바꿀 점 (요일과 거리 포함, 최대 4개)
-5. 대회 당일 페이스 운영 조언`;
+5. 대회 당일 페이스 운영 조언
+6. 남은 기간 전체 일정표 (날짜·요일·훈련·거리·페이스, 주마다 주간 거리 합계)
+${aiPlanSpec_()}
+맨 끝에 앱에 그대로 넣을 수 있도록 6번 일정을 아래 형식의 JSON 코드 블록(\`\`\`json)으로 한 번 더 적어줘:
+{${AI_PLAN_SCHEMA_}}`;
   if(mode==='export-goal') return `[목표 분석] ${per} 대회 기록과 기준 기록, 훈련 실시 현황(완료율·실제 거리·페이스${hasG?'·가민 심박 상세':''})을 보고 다음을 알려줘:
 1. 지금 목표 기록 판단: 적절 / 도전적 / 무리 / 여유 중 하나와 근거 (2~3문장)
 2. 남은 기간에 이룰 수 있는 현실적인 추천 목표 기록 (시:분:초)과 이유
@@ -8514,7 +8542,11 @@ function aiAsk_(mode, since, wkTxt, hasG){
 1. 계획 판단: 타당 / 보완 필요 / 무리 중 하나와 근거 (2~3문장)
 2. 부족하거나 무리한 점 (주간 거리, 포인트 훈련 종류·빈도, 롱런 길이, 테이퍼 기준, 최대 4개)
 3. 바꿀 점 (요일·거리 포함, 최대 4개)
-4. 추천 주당 훈련 횟수와 주간 거리 조정 (지금 대비 %)`;
+4. 추천 주당 훈련 횟수와 주간 거리 조정 (지금 대비 %)
+5. 남은 기간 전체 일정표 (날짜·요일·훈련·거리·페이스, 주마다 주간 거리 합계)
+${aiPlanSpec_()}
+맨 끝에 앱에 그대로 넣을 수 있도록 5번 일정을 아래 형식의 JSON 코드 블록(\`\`\`json)으로 한 번 더 적어줘:
+{${AI_PLAN_SCHEMA_}}`;
   if(mode==='export-exec') return `[실시 분석] ${per} 이 기간에 실제로 한 훈련${hasG?'과 가민 상세(1km 구간 페이스·심박, 전후반, 심박 드리프트, 심박 구간)':''}만 근거로 다음을 알려줘. 기간 밖 기록은 참고만 해.
 1. 현재 상태 진단 (2~3문장)
 2. 부상·과훈련 위험 (최대 3개, 근거가 된 날짜와 수치 포함)
@@ -8522,18 +8554,18 @@ function aiAsk_(mode, since, wkTxt, hasG){
   if(mode==='goal') return `[할 일: 목표 분석] 대회 기록과 기준 기록, 훈련 실시 현황(완료율·실제 거리·페이스${hasG?'·가민 심박 상세':''})을 보고 지금 목표 기록이 적절한지 판단해. 남은 기간에 이룰 수 있는 현실적인 목표를 초 단위로 제안해.
 다음 JSON 하나로만 답해:
 {"level":"적절|도전적|무리|여유 중 하나","summary":"판단 근거 2~3문장","goal":{"sec":추천 목표 기록 초,"reason":"한 문장"}}`;
-  if(mode==='plan') return `[할 일: 계획 분석] 대회 기록과 훈련 실시 현황을 보고, 목표 기록을 이루기에 남은 주간 계획(주간 거리, 포인트 훈련 종류와 빈도, 롱런 길이, 테이퍼)이 타당한지 판단해. 다시 짤 때 쓸 주당 훈련 횟수(3~6)와 거리 배율(0.8, 0.9, 1, 1.08 중 하나)을 제안해.
+  if(mode==='plan') return `[할 일: 계획 분석] 대회 기록과 훈련 실시 현황을 보고, 목표 기록을 이루기에 남은 주간 계획(주간 거리, 포인트 훈련 종류와 빈도, 롱런 길이, 테이퍼)이 타당한지 판단하고, 남은 일정을 목표에 맞게 새로 짜.${aiPlanSpec_()}
 다음 JSON 하나로만 답해:
-{"verdict":"타당|보완 필요|무리 중 하나","summary":"판단 근거 2~3문장","issues":["부족하거나 무리한 점 최대 4개"],"changes":["바꿀 점 최대 4개, 요일·거리 포함"],"weeklyDays":주당 훈련 횟수,"scale":거리 배율}`;
+{"verdict":"타당|보완 필요|무리 중 하나","summary":"판단 근거 2~3문장","issues":["부족하거나 무리한 점 최대 4개"],"changes":["새 일정에서 크게 바뀐 점 최대 4개"],${AI_PLAN_SCHEMA_}}`;
   if(mode==='exec') return `[할 일: 실시 분석] 분석 기간은 ${wkTxt} (${since} ~ ${today})이야. 이 기간에 실제로 한 훈련${hasG?'과 가민 상세(1km 구간 페이스·심박, 전후반, 심박 드리프트, 심박 구간)':''}만 근거로 판단해. 기간 밖 기록은 참고만 해.${hasG?'':' 가민 상세가 없으면 완료 기록의 거리·시간으로 판단해.'}
 다음 JSON 하나로만 답해:
 {"summary":"현재 상태 진단 2~3문장","risks":["부상·과훈련 위험 최대 3개"]}`;
-  return `[할 일: 종합 분석] 목표의 적절성, 계획의 타당성, 최근 실시 상태를 모두 아울러 판단해.
+  return `[할 일: 종합 분석] 목표의 적절성, 계획의 타당성, 최근 실시 상태를 모두 아울러 판단하고, 남은 일정을 새로 짜.${aiPlanSpec_()}
 다음 JSON 하나로만 답해:
-{"summary":"현재 상태 진단 2~3문장","goal":{"sec":추천 목표 기록 초,"reason":"한 문장"},"risks":["부상·과훈련 위험 최대 3개"],"adjust":["이번 주와 다음 주 계획에서 바꿀 점 최대 4개, 요일과 거리 포함"],"race":"대회 당일 운영 조언 1~2문장"}`;
+{"summary":"현재 상태 진단 2~3문장","goal":{"sec":추천 목표 기록 초,"reason":"한 문장"},"risks":["부상·과훈련 위험 최대 3개"],"adjust":["새 일정에서 크게 바뀐 점 최대 4개"],"race":"대회 당일 운영 조언 1~2문장",${AI_PLAN_SCHEMA_}}`;
 }
 async function adminGemini(prompt, aiLabel){
-  const r=await apiPost('aiCoach',{name:ME, prompt, aiLabel});
+  const r=await apiPostBig_('aiCoach',{name:ME, prompt, aiLabel}, 150000);
   if(r && typeof r.left==='number') ADMIN_LEFT=r.left;
   if(!r||!r.ok) throw new Error((r&&r.error)||'AI 분석에 실패했어요');
   return {result:r.result};
@@ -8588,6 +8620,7 @@ const lvCls_=t=>/무리|부족|높|위험|어려/.test(t||'')?'bad':/보완|도�
 function aiMeta_(a){ return `<div class="hint" style="margin-top:8px">${new Date(a.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} · ${esc(a.model)}${a.days!=null?` · ${(EXEC_PER.find(x=>x[0]===a.days)||[,''])[1]}`:''}</div>`; }
 const ul_=(t,arr)=>arr&&arr.length?`<h4>${t}</h4><ul>${arr.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
 function renderAiRes_(kind){
+  if(kind==='plan'){ const u=$('aiUndoBox'); if(u) u.innerHTML=aiPlanUndoHtml_(); }
   const out=$('aiRes-'+kind); if(!out) return;
   const a=(P.aiRes||{})[kind] || (kind==='total'?P.ai:null); if(!a||!a.result){ out.innerHTML=''; return; }
   const r=a.result;
@@ -8595,7 +8628,7 @@ function renderAiRes_(kind){
     out.innerHTML=`<div class="ai-out"><p style="margin:8px 0">${esc(r.summary)}</p>
       ${r.goal&&r.goal.sec?`<h4>AI 추천 목표 ${fmtT(r.goal.sec)} <span class="hint">${fmtP(r.goal.sec/P.target.dist)}/km</span></h4><div class="sub">${esc(r.goal.reason||'')}</div>`:''}
       ${ul_('주의할 점', r.risks)}${ul_('계획 조정 의견', r.adjust)}
-      ${r.race?`<h4>대회 당일</h4><div>${esc(r.race)}</div>`:''}${aiMeta_(a)}</div>`;
+      ${r.race?`<h4>대회 당일</h4><div>${esc(r.race)}</div>`:''}${aiPlanBlock_(r,'total')}${aiMeta_(a)}</div>`;
   }else if(kind==='goal'){
     const g=r.goal&&+r.goal.sec;
     out.innerHTML=`<div class="ai-out"><p style="margin:8px 0">${r.level?`<span class="ai-lv ${lvCls_(r.level)}">${esc(r.level)}</span>`:''}${esc(r.summary||'')}</p>
@@ -8606,21 +8639,72 @@ function renderAiRes_(kind){
       if(confirm(`목표를 ${fmtT(Math.round(g))}로 바꿨어요.\n새 목표 페이스로 주간 계획도 다시 짤까요? (완료한 날은 그대로)`)){ buildWeeks(curWeekIdx(),1); save(); tab='week'; renderPlan(); toast('새 목표로 남은 주를 다시 짰어요'); }
       else { tab='ai'; renderPlan(); toast('목표를 바꿨어요'); } };
   }else if(kind==='plan'){
-    const wd=[3,4,5,6].includes(+r.weeklyDays)?+r.weeklyDays:P.weeklyDays, sc=[0.8,0.9,1,1.08].includes(+r.scale)?+r.scale:1;
-    const chg = wd!==P.weeklyDays || sc!==1;
     out.innerHTML=`<div class="ai-out"><p style="margin:8px 0">${r.verdict?`<span class="ai-lv ${lvCls_(r.verdict)}">${esc(r.verdict)}</span>`:''}${esc(r.summary||'')}</p>
-      ${ul_('부족하거나 무리한 점', r.issues)}${ul_('바꿀 점', r.changes)}
-      <h4>다시 짜기 제안</h4><div class="sub">주 ${wd}회${wd!==P.weeklyDays?` (지금 ${P.weeklyDays}회)`:''} · 거리 ${Math.round(sc*100)}%</div>
-      <button class="btn sm ${chg?'pri':''}" type="button" id="aiPlanApply" style="margin-top:8px">이 의견으로 남은 주 다시 짜기</button>${aiMeta_(a)}</div>`;
-    $('aiPlanApply').onclick=()=>{
-      if(!confirm(`이번 주부터 대회까지 주 ${wd}회, 거리 ${Math.round(sc*100)}%로 다시 짤까요?\n완료한 날은 그대로 둬요. 세부 의견은 주간 계획의 ✎로 직접 고칠 수 있어요.`)) return;
-      if(wd!==P.weeklyDays){ P.weeklyDays=wd; P.roles=rolesFor(wd); }
-      buildWeeks(curWeekIdx(), sc); save(); tab='week'; renderPlan(); toast('AI 의견으로 남은 주를 다시 짰어요'); };
+      ${ul_('부족하거나 무리한 점', r.issues)}${ul_('새 일정에서 바뀐 점', r.changes)}${aiPlanBlock_(r,'plan')}${aiMeta_(a)}</div>`;
   }else if(kind==='exec'){
     out.innerHTML=`<div class="ai-out"><p style="margin:8px 0">${esc(r.summary||'')}</p>${ul_('부상·과훈련 위험', r.risks)}${aiMeta_(a)}</div>`;
   }
 }
 function renderAiOut(){ renderAiRes_('total'); }
+// AI가 짠 일정 정리·검사 (날짜 범위, 종류, 거리 상한)
+const PHASE_CLS_={'최고 훈련량':'peak','회복 주':'rec','테이퍼링':'taper','대회 주':'taper','구축기':''};
+function aiPlanClean_(r){
+  if(!r || !Array.isArray(r.plan)) return null;
+  const ok=new Set(aiPlanRange_()), maxDay=P.target.dist>=40?45:35, seen={};
+  const stepOk=st=>Array.isArray(st)? st.slice(0,30).map(x=>x&&typeof x==='object'?(x.rep?{rep:Math.min(30,Math.max(1,+x.rep|0)),steps:stepOk(x.steps)||[]}:{km:x.km!=null?Math.min(45,Math.max(0,+x.km||0)):undefined, sec:x.sec!=null?Math.min(3600,Math.max(0,+x.sec||0)):undefined, p:String(x.p||'E').toUpperCase().slice(0,1)}):null).filter(Boolean):null;
+  const days=r.plan.map(d=>{ if(!d||!ok.has(String(d.date))||seen[d.date]) return null; seen[d.date]=1;
+    const type=['easy','long','point','rest'].includes(d.type)?d.type:'easy', km=type==='rest'?0:Math.min(maxDay,Math.max(0,Math.round((+d.km||0)*2)/2));
+    return {date:String(d.date), type, km, title:String(d.title||(type==='rest'?'휴식':`조깅 ${km}km`)).slice(0,30), desc:String(d.desc||'').slice(0,160), steps:type==='point'||type==='long'?stepOk(d.steps):null};
+  }).filter(Boolean);
+  if(days.length < ok.size*0.6) return null;   // 너무 많이 빠졌으면 쓰지 않음
+  return {days, phases:r.phases&&typeof r.phases==='object'?r.phases:{}, missing:ok.size-days.length};
+}
+function aiPlanPreview_(c){
+  const by={}; c.days.forEach(d=>by[d.date]=d);
+  const rows=P.weeks.map(w=>{ const nd=w.days.map(d=>by[d.date]||d), has=w.days.some(d=>by[d.date]); if(!has) return '';
+    const km=nd.reduce((a,d)=>a+(+d.km||0),0), oldKm=w.days.reduce((a,d)=>a+(+d.km||0),0), n=nd.filter(d=>d.type!=='rest'&&d.type!=='none'&&(+d.km||0)>0).length;
+    const lg=Math.max(0,...nd.filter(d=>d.type==='long').map(d=>+d.km||0));
+    return `<tr><td>${w.mon.slice(5).replace('-','/')}~</td><td>${esc(c.phases[w.mon]||w.phase)}</td><td><b>${Math.round(km)}</b>km <span class="hint">(${Math.round(oldKm)})</span></td><td>${n}회</td><td>${lg?lg+'km':'-'}</td></tr>`; }).join('');
+  return `<h4>AI가 짠 남은 일정</h4><div class="ai-plan-tb"><table><thead><tr><th>주</th><th>단계</th><th>주간 거리 (지금)</th><th>횟수</th><th>롱런</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${c.missing?`<div class="hint">빠진 ${c.missing}일은 지금 계획 그대로 둬요</div>`:''}`;
+}
+function aiPlanApply_(c, from){
+  const by={}; c.days.forEach(d=>by[d.date]=d);
+  P.weeksPrev={at:new Date().toISOString(), weeks:JSON.parse(JSON.stringify(P.weeks))};
+  P.weeks.forEach(w=>{ let ch=false;
+    w.days=w.days.map(d=>{ const a=by[d.date]; if(!a||d.done) return d; ch=true; return {date:d.date, done:false, actKm:0, actMin:0, note:'', type:a.type, title:a.title, km:a.km, desc:a.desc, ...(a.steps&&a.steps.length?{steps:a.steps}:{}), ai:1}; });
+    const ph=c.phases[w.mon]; if(ch&&ph&&ph in PHASE_CLS_){ w.phase=ph; w.cls=PHASE_CLS_[ph]; } });
+  P.aiPlanFrom=from; save(); tab='week'; renderPlan(); toast('AI가 짠 일정을 계획에 넣었어요 · AI 코칭 → 계획 분석에서 되돌릴 수 있어요');
+}
+function aiPlanBlock_(r, kind){
+  const c=aiPlanClean_(r); if(!c) return r&&r.plan?'<div class="hint" style="margin-top:8px">AI가 짠 일정이 형식에 맞지 않아 넣을 수 없어요. 다시 분석해 보세요.</div>':'';
+  setTimeout(()=>{ const b=$('aiPlanPut-'+kind); if(b) b.onclick=()=>{ if(confirm(`AI가 짠 일정 ${c.days.length}일을 주간 계획에 그대로 넣을까요?\n완료한 날과 대회 날은 그대로 둬요. 넣은 뒤에도 되돌릴 수 있어요.`)) aiPlanApply_(c, kind); }; },0);
+  return aiPlanPreview_(c)+`<button class="btn sm pri" type="button" id="aiPlanPut-${kind}" style="margin-top:8px">이 일정 그대로 계획에 넣기</button>`;
+}
+function aiPlanUndoHtml_(){ return P.weeksPrev?`<div class="ai-undo"><span class="hint">${new Date(P.weeksPrev.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}에 AI 일정을 넣었어요</span><button class="btn sm" type="button" id="aiPlanUndo">넣기 전으로 되돌리기</button></div>`:''; }
+document.addEventListener('click',e=>{ if(!e.target.closest('#aiPlanUndo')||!P||!P.weeksPrev) return;
+  if(!confirm('AI 일정을 넣기 전 계획으로 되돌릴까요? 그 뒤에 완료한 날은 그대로 남아요.')) return;
+  const done={}; P.weeks.forEach(w=>w.days.forEach(d=>{ if(d.done) done[d.date]=d; }));
+  P.weeks=P.weeksPrev.weeks.map(w=>({...w, days:w.days.map(d=>done[d.date]||d)})); delete P.weeksPrev; save(); tab='week'; renderPlan(); toast('AI 일정을 넣기 전으로 되돌렸어요'); });
+// 내 AI(클로드·챗GPT 등)의 답을 붙여 넣어 일정 넣기
+function aiPasteOpen_(){
+  sheet(`<div class="sheet-h"><h3>내 AI 답 붙여넣기</h3><button class="x" type="button" id="sX" aria-label="닫기">✕</button></div>
+    <p class="sub" style="margin:0 0 8px; line-height:1.6">계획 분석이나 종합 분석의 <b>내 AI로 내보내기</b>로 물어본 답을 통째로 붙여 넣으세요. 답 맨 끝의 JSON 일정을 찾아서 넣어요.</p>
+    <textarea id="aiPasteTx" style="width:100%; min-height:180px; border-radius:10px; border:1px solid #d9d3c8; padding:10px; font:inherit; font-size:13px; box-sizing:border-box"></textarea>
+    <div id="aiPasteOut"></div>
+    <button class="btn block pri" type="button" id="aiPasteGo" style="margin-top:8px">일정 확인</button>`, ()=>{
+    $('sX').onclick=closeSheet;
+    $('aiPasteGo').onclick=()=>{ const t=$('aiPasteTx').value; let obj=null;
+      const blocks=[...t.matchAll(/```(?:json)?\s*([\s\S]*?)```/g)].map(m=>m[1]); blocks.push(t.slice(t.indexOf('{'), t.lastIndexOf('}')+1));
+      for(const b of blocks.reverse()){ try{ const o=JSON.parse(b); if(o&&(Array.isArray(o.plan)||Array.isArray(o))){ obj=Array.isArray(o)?{plan:o}:o; break; } }catch(e){} }
+      const c=obj&&aiPlanClean_(obj);
+      if(!c){ $('aiPasteOut').innerHTML='<div class="hint" style="color:#b23a2b; margin-top:8px">일정 JSON을 찾지 못했거나 날짜가 맞지 않아요. 내보내기를 다시 해서 받은 답을 붙여 넣어 주세요.</div>'; return; }
+      $('aiPasteOut').innerHTML=aiPlanPreview_(c)+`<button class="btn block pri" type="button" id="aiPastePut" style="margin-top:8px">이 일정 그대로 계획에 넣기 (${c.days.length}일)</button>`;
+      $('aiPastePut').onclick=()=>{ closeSheet(); aiPlanApply_(c,'paste'); };
+    };
+  });
+}
+document.addEventListener('click',e=>{ if(e.target.closest('.ai-paste') && P) aiPasteOpen_(); });
 
 // ===================== 설정·내보내기 =====================
 function openSetup(){
@@ -9002,7 +9086,15 @@ function gmWorkout_(d){
   const z=zones(), spd=p=>[+(1000/(p+10)).toFixed(3), +(1000/Math.max(120,p-10)).toFixed(3)];
   let order=0; const st=(intensity, meters, pace, desc)=>{ const o={type:'WorkoutStep', stepOrder:++order, intensity, description:String(desc||'').slice(0,500), durationType:meters?'DISTANCE':'OPEN', durationValue:meters?Math.round(meters):null, durationValueType:meters?'METER':null, targetType:pace?'PACE':'OPEN'}; if(pace){ const [lo,hi]=spd(pace); o.targetValueLow=lo; o.targetValueHigh=hi; } return o; };
   const km=+d.km||0, t=String(d.title||''), steps=[]; let m;
-  if((m=t.match(/인터벌\s*1km\s*×\s*(\d+)/))){
+  const PACE={W:z.easy,E:z.easy,C:z.easy+15,M:z.mp,T:z.tempo,I:z.interval}, INT={W:'WARMUP',C:'COOLDOWN',I:'INTERVAL',R:'RECOVERY'}, NM={W:'워밍업',E:'조깅',C:'쿨다운',M:'마라톤 페이스',T:'템포',I:'인터벌',R:'회복'};
+  const fromSteps=(arr,depth)=>arr.map(x=>{ if(x.rep&&depth<2){ const r={type:'WorkoutRepeatStep', stepOrder:++order, repeatType:'REPEAT_UNTIL_STEPS_CMPLT', repeatValue:x.rep, skipLastRestStep:false, steps:[]}; r.steps=fromSteps(x.steps||[],depth+1); return r.steps.length?r:null; }
+    const p=x.p in NM?x.p:'E';
+    if(x.sec&&!x.km) return {type:'WorkoutStep', stepOrder:++order, intensity:INT[p]||'ACTIVE', description:NM[p], durationType:'TIME', durationValue:Math.round(x.sec), targetType:p==='R'?'OPEN':'PACE', ...(p==='R'?{}:{targetValueLow:spd(PACE[p])[0], targetValueHigh:spd(PACE[p])[1]})};
+    if(x.km) return p==='R'?{type:'WorkoutStep', stepOrder:++order, intensity:'RECOVERY', description:NM.R, durationType:'DISTANCE', durationValue:Math.round(x.km*1000), durationValueType:'METER', targetType:'OPEN'}:st(INT[p]||'ACTIVE', Math.round(x.km*1000), PACE[p], NM[p]);
+    return null; }).filter(Boolean);
+  if(Array.isArray(d.steps) && d.steps.length){ steps.push(...fromSteps(d.steps,0)); }
+  if(steps.length){}
+  else if((m=t.match(/인터벌\s*1km\s*×\s*(\d+)/))){
     const n=+m[1], rest=Math.max(0,km-n), wu=Math.max(1,Math.round(rest*0.6*2)/2), cd=Math.max(1,rest-wu);
     steps.push(st('WARMUP', wu*1000, z.easy, '워밍업 조깅'));
     const rep={type:'WorkoutRepeatStep', stepOrder:++order, repeatType:'REPEAT_UNTIL_STEPS_CMPLT', repeatValue:n, skipLastRestStep:false, steps:[]};
