@@ -2633,6 +2633,7 @@ function enterApp(){ setTimeout(()=>{ try{ trackVisit_(); }catch(e){} },0);
   renderMine();
   renderRaces();
   CLOCK_SIG_=clockSig_();
+  restoreLastPos_();
   setTimeout(applyDeepLink_, 0);
   syncInterests_(); refreshPushToken_(); updateAlertBtn_();
 }
@@ -2641,6 +2642,25 @@ function updateAdminUI(){
   document.getElementById('adminAddRaceBtn').style.display = isAdmin_() ? 'block' : 'none';
   { const mb=document.getElementById('memberMgrBtn'); mb.style.display = state.user ? 'block' : 'none';
     mb.innerHTML = isAdmin_() ? `🛠 앱 관리${sgHasNew_()?'<i class="sg-dot"></i>':''}` : `💬 건의사항${sgHasNew_()?'<i class="sg-dot"></i>':''}`; }
+}
+
+/* ================= 마지막으로 보던 화면 기억 (탭·내 대회 안쪽 탭·훈련 계획 탭·스크롤) ================= */
+const LASTPOS_KEY_='sio-last-pos';
+function scrollerY_(){ const m=document.getElementById(state.tab==='races'?'mainRaces':'mainMine'); return Math.max(window.scrollY||0, m?m.scrollTop:0); }
+function saveLastPos_(){ if(!state.user) return; try{ localStorage.setItem(LASTPOS_KEY_, JSON.stringify({u:state.user, tab:state.tab||'mine', sub:mineSubTab, ptab:window.tpTab_?window.tpTab_():'', y:scrollerY_()})); }catch(e){} }
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden') saveLastPos_(); });
+window.addEventListener('pagehide', saveLastPos_);
+function restoreLastPos_(){
+  let L=null; try{ L=JSON.parse(localStorage.getItem(LASTPOS_KEY_)||'null'); }catch(e){}
+  if(!L || L.u!==state.user){ let sub=null; try{ sub=localStorage.getItem('sio-mine-subtab'); }catch(e){} L={u:state.user, tab:'mine', sub, ptab:'', y:0}; }
+  if(L.u!==state.user || /[?#&](race|track|tab|suggest|garmin|code)=/.test(location.search+location.hash)) return;
+  if(L.tab==='races'){ const b=document.querySelector('.tab-btn[data-tab="races"]'); if(b) b.click(); }
+  if(L.sub==='plan' && L.ptab){ window.__tpWantTab=L.ptab; if(window.tpSetTab_) window.tpSetTab_(L.ptab); }
+  if(['list','chart','plan'].includes(L.sub)){ mineSubTab=L.sub; applyMineSubTab_(); }
+  // 스크롤: 내용이 다 그려진 뒤에 맞춤. 그 사이 사용자가 직접 움직이면 그만둠
+  if(L.y>0){ let moved=false; const stop=()=>{ moved=true; }; ['touchstart','wheel','keydown'].forEach(ev=>window.addEventListener(ev,stop,{once:true,passive:true}));
+    const go=()=>{ if(moved) return; const m=document.getElementById(L.tab==='races'?'mainRaces':'mainMine'); window.scrollTo(0,L.y); if(m) m.scrollTop=L.y; };
+    [150,600,1500].forEach(t=>setTimeout(go,t)); }
 }
 
 /* ================= 탭 전환 ================= */
@@ -8122,6 +8142,7 @@ function save(){ if(!P) return; P.savedAt=new Date().toISOString(); LS.set(keyPl
 
 // ===================== 계획 화면 =====================
 let tab='goal', openWeeks=new Set();
+window.tpTab_=()=>tab; window.tpSetTab_=t=>{ if(['goal','week','log','ai','set'].includes(t)) tab=t; };
 function showPlan(t){ $('setup').hidden=true; $('plan').hidden=false; if(t) tab=t; renderPlan(); tpScrollTop(); }
 function renderPlan(){
   const d=Math.round((new Date(P.target.date)-TODAY)/864e5);
@@ -8921,7 +8942,8 @@ async function tpEnter(){
   if(tpBootedFor!==ME){   // 처음 들어오거나 사용자가 바뀌면: 이 기기 사본을 먼저 보여주고 서버 것으로 갱신
     tpBootedFor=ME; openWeeks=new Set(); showPast=false;
     const local=LS.get(keyPlan(),null);
-    if(tpUsable(local)){ P=local; showPlan('week'); } else tpShowSetupFresh();
+    const want=window.__tpWantTab; window.__tpWantTab=null;
+    if(tpUsable(local)){ P=local; showPlan(['goal','week','log','ai','set'].includes(want)?want:'week'); } else tpShowSetupFresh();
     const me=ME, r=await apiPost('getPlan',{name:me});
     if(me!==ME) return;
     if(r && r.ok){ const sp=r.plan;
@@ -8932,6 +8954,8 @@ async function tpEnter(){
   tpLoadQuota();
 }
 window.tpEnter=tpEnter;
+// 앱을 열자마자 '훈련 계획'으로 돌아온 경우: 이 스크립트가 읽히기 전이라 못 연 것을 지금 엶
+if(state.user && typeof mineSubTab!=='undefined' && mineSubTab==='plan' && tpBootedFor!==state.user) tpEnter().catch(e=>console.error(e));
 // ⌚ 가민 활동 → 훈련 일지: 그날 계획된 훈련을 완료로 채우고(직접 입력한 날은 그대로), 계획에 없는 날 달린 건 '추가 러닝'으로 남김
 window.tpApplyGarmin=async function(runs){
   ME=state.user||''; TODAY=new Date(); TODAY.setHours(0,0,0,0);
