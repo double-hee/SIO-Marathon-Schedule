@@ -1473,7 +1473,7 @@
           <button class="btn block" type="button" id="hrFetchBtn">⌚ 지난 러닝의 워치 심박 구간 받기</button>
           <div id="hrUpBox" hidden style="margin-top:10px">
             <p class="sub" id="hrUpMsg" style="margin:0 0 8px"></p>
-            <p class="sub" style="margin:0 0 8px">바로 넣으려면 <a href="https://connect.garmin.com/modern/activities" target="_blank" rel="noopener">가민 커넥트 웹</a>에서 그 러닝을 열고 <b>⚙ → 원본 내보내기</b>로 받은 파일(.zip 또는 .fit)을 올려 주세요.</p>
+            <p class="sub" style="margin:0 0 8px">① <a href="https://connect.garmin.com/modern/activities" target="_blank" rel="noopener">가민 커넥트 웹</a>을 열어요 (폰이면 크롬 ⋮ 메뉴에서 <b>데스크톱 사이트</b>를 켜면 앱으로 넘어가지 않아요)<br>② 그 러닝을 열고 오른쪽 위 <b>⚙ → 원본 내보내기</b><br>③ 받은 .zip 파일을 그대로 아래에 올려요</p>
             <label class="btn block" style="text-align:center">파일 올리기<input type="file" id="hrUpFile" accept=".fit,.zip,application/zip,application/octet-stream" hidden></label>
           </div>
         </div>
@@ -8659,7 +8659,7 @@ $('hrFetchBtn').onclick=async()=>{ const b=$('hrFetchBtn'); b.disabled=true; b.t
   try{ const r=await apiPost('garminZoneFetch',{name:ME});
     if(r&&r.ok&&r.got){ if(window.garminSync_) await window.garminSync_(false); renderSet(); toast(`⌚ 워치 심박 구간 ${r.got}개를 받았어요`); return; }
     $('hrUpBox').hidden=false;
-    $('hrUpMsg').textContent = r&&r.requested ? '가민에 다시 보내 달라고 요청했어요. 몇 분 뒤 가민 연결의 [지금 동기화]를 누르면 들어올 수 있어요.' : '가민에서 지난 기록 파일을 바로 받지 못했어요.'+(r&&r.error?` (${r.error})`:'');
+    $('hrUpMsg').textContent = r&&r.requested ? '가민에 다시 보내 달라고 요청했어요. 몇 분 뒤 가민 연결의 [지금 동기화]를 누르면 들어올 수 있어요.' : '가민이 지난 기록 파일은 다시 보내 주지 않아요 (지금 가민 등급의 제한). 아래처럼 파일을 직접 올리면 바로 들어가요. 다음 러닝부터는 자동으로 받아요.';
   }finally{ b.disabled=false; b.textContent='⌚ 지난 러닝의 워치 심박 구간 받기'; } };
 $('hrUpFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return;
   try{
