@@ -1469,6 +1469,14 @@
         </details>
         </div>
         <p class="sub" id="hrMaxNote" style="margin:8px 0 0"></p>
+        <div id="hrFetch" hidden style="margin-top:12px">
+          <button class="btn block" type="button" id="hrFetchBtn">⌚ 지난 러닝의 워치 심박 구간 받기</button>
+          <div id="hrUpBox" hidden style="margin-top:10px">
+            <p class="sub" id="hrUpMsg" style="margin:0 0 8px"></p>
+            <p class="sub" style="margin:0 0 8px">바로 넣으려면 <a href="https://connect.garmin.com/modern/activities" target="_blank" rel="noopener">가민 커넥트 웹</a>에서 그 러닝을 열고 <b>⚙ → 원본 내보내기</b>로 받은 파일(.zip 또는 .fit)을 올려 주세요.</p>
+            <label class="btn block" style="text-align:center">파일 올리기<input type="file" id="hrUpFile" accept=".fit,.zip,application/zip,application/octet-stream" hidden></label>
+          </div>
+        </div>
       </div>
       <div class="card" id="setGarminCard">
         <div class="card-h"><h3>⌚ 가민 연결</h3></div>
@@ -8134,6 +8142,7 @@ function renderSet(){
   { const w=P.hrWatch&&Array.isArray(P.hrWatch.b)&&P.hrWatch.b.length>=5?P.hrWatch:null;
     $('hrAuto').hidden=!w; $('hrManual').hidden=!!w;
     if(w) $('hrAuto').innerHTML=`<p class="sub" style="margin:0 0 6px">⌚ <b>워치 설정에서 자동으로 받았어요</b> · ${String(w.at).slice(0,10)} 러닝 기준${w.max?` · 최대 심박 ${w.max}`:''}${w.calc?` · ${({max:'최대 심박 %',hrr:'여유 심박 %',lthr:'젖산 역치 %',custom:'직접 설정'})[w.calc]||''}`:''}</p><p class="sub" style="margin:0">워치에서 구간을 바꾸면 다음 러닝부터 자동으로 따라가요.</p>`;
+    $('hrFetch').hidden=!(state.garmin||[]).includes(ME);
     const mx=hrMaxOf_(P), hb=hrBounds_(P), own=Array.isArray(P.hrZ)&&P.hrZ.length===4; $('hrMaxIn').value=Number(P.maxHr)||'';
     ['hrZ2','hrZ3','hrZ4','hrZ5'].forEach((id,i)=>{ $(id).value=own?P.hrZ[i]:''; $(id).placeholder=mx?Math.round(mx.v*[.6,.7,.8,.9][i]):''; }); if(own) $('hrZBox').open=true;
     $('hrMaxNote').textContent = hb ? `지금 구간 (${hb.src}): Z1 ${hb.z1?hb.z1+'~':'~'}${hb.b[0]-1} · Z2 ${hb.b[0]}~${hb.b[1]-1} · Z3 ${hb.b[1]}~${hb.b[2]-1} · Z4 ${hb.b[2]}~${hb.b[3]-1} · Z5 ${hb.b[3]}+` : `아직 없어요${Number(P.maxHrSeen)>=120?` · 참고로 가민 기록 중 가장 높은 심박은 ${P.maxHrSeen}bpm이에요 (실제 최대보다 낮을 수 있어요)`:''}`; }
@@ -8588,6 +8597,84 @@ function openSetup(){
 $('recAuto').onclick=()=>{ initRecs(); renderRecs(); toast('내 대회 기록에서 다시 골랐어요'); };
 $('redoBtn').onclick=openSetup; $('phEdit').onclick=openSetup;
 $('editCancel').onclick=()=>{ $('setup').hidden=true; $('plan').hidden=false; tpScrollTop(); };
+// ===== 지난 러닝 심박 구간: 가민에서 다시 받기 → 안 되면 FIT 파일 직접 올리기 =====
+function fitHrZones_(bytes) {
+  const B = bytes.map ? bytes.map(function (x) { return x & 255; }) : bytes;
+  if (B.length < 14) return null;
+  const hs = B[0], dataEnd = Math.min(B.length, hs + (B[4] | B[5] << 8 | B[6] << 16 | B[7] << 24) >>> 0);
+  if (String.fromCharCode(B[8], B[9], B[10], B[11]) !== '.FIT') return null;
+  const SIZE = { 0: 1, 1: 1, 2: 1, 0x83: 2, 0x84: 2, 0x85: 4, 0x86: 4, 7: 1, 0x88: 4, 0x89: 8, 0x0A: 1, 0x8B: 2, 0x8C: 4, 0x0D: 1, 0x8E: 8, 0x8F: 8, 0x90: 8 };
+  const defs = {}; let pos = hs, best = null, lapZone = null, sess = null;
+  function rd(o, size, big) { let v = 0; for (let k = 0; k < size; k++) v = v * 256 + B[big ? o + k : o + size - 1 - k]; return v; }
+  while (pos < dataEnd) {
+    const h = B[pos++]; let local;
+    if (h & 0x80) local = (h >> 5) & 3;                       // 압축 타임스탬프 헤더 (데이터)
+    else if (h & 0x40) {                                       // 정의 메시지
+      local = h & 15; const big = B[pos + 1] === 1, gnum = rd(pos + 2, 2, big), nf = B[pos + 4]; pos += 5;
+      const fields = []; for (let i = 0; i < nf; i++) { fields.push({ num: B[pos], size: B[pos + 1], type: B[pos + 2] }); pos += 3; }
+      let dev = 0; if (h & 0x20) { const nd = B[pos++]; for (let i = 0; i < nd; i++) { dev += B[pos + 1]; pos += 3; } }
+      defs[local] = { g: gnum, big: big, fields: fields, dev: dev }; continue;
+    } else local = h & 15;
+    const d = defs[local]; if (!d) return best || lapZone;     // 정의 없이 데이터가 나오면 깨진 파일
+    if (d.g === 18 && !sess) { sess = {}; d.fields.forEach(function (f) { if (f.num === 2 && f.size === 4) sess.start = rd(pos, 4, d.big) + 631065600; if (f.num === 9 && f.size === 4) sess.km = Math.round(rd(pos, 4, d.big) / 1000) / 100; pos += f.size; }); pos += d.dev; continue; }
+    if (d.g !== 216) { let len = d.dev; d.fields.forEach(function (f) { len += f.size; }); pos += len; continue; }
+    const m = {};
+    d.fields.forEach(function (f) {
+      const es = SIZE[f.type] || 1, cnt = Math.max(1, Math.floor(f.size / es)), arr = [];
+      for (let k = 0; k < cnt; k++) arr.push(rd(pos + k * es, es, d.big));
+      m[f.num] = { arr: arr, es: es }; pos += f.size;
+    });
+    pos += d.dev;
+    const inv = function (v, es) { return v === Math.pow(256, es) - 1; };
+    const ref = m[0] ? m[0].arr[0] : -1;
+    if (!m[2] || !m[6]) continue;
+    const z = {
+      b: m[6].arr.filter(function (v) { return !inv(v, 1); }),
+      t: m[2].arr.map(function (v) { return inv(v, 4) ? 0 : Math.round(v / 1000); }),
+      calc: m[10] ? ['custom', 'max', 'hrr', 'lthr'][m[10].arr[0]] || '' : '',
+      max: m[11] && !inv(m[11].arr[0], 1) ? m[11].arr[0] : null,
+      rest: m[12] && !inv(m[12].arr[0], 1) ? m[12].arr[0] : null,
+      lthr: m[13] && !inv(m[13].arr[0], 1) ? m[13].arr[0] : null
+    };
+    if (z.b.length < 5) continue;
+    if (ref === 18) best = z; else if (!lapZone) lapZone = z;
+  }
+  if (best && sess) { if (sess.start) best.start = sess.start; if (sess.km) best.km = sess.km; }
+  return best || null;
+}
+async function unzipFirstFit_(u8){
+  if(!(u8[0]===0x50&&u8[1]===0x4b)) return u8;   // zip 아니면 그대로(FIT)
+  const dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength); let e=u8.length-22; while(e>=0 && dv.getUint32(e,true)!==0x06054b50) e--; if(e<0) throw new Error('zip을 읽지 못했어요');
+  let c=dv.getUint32(e+16,true); const n=dv.getUint16(e+10,true);
+  for(let k=0;k<n;k++){ const m=dv.getUint16(c+10,true), cs=dv.getUint32(c+20,true), nl=dv.getUint16(c+28,true), el=dv.getUint16(c+30,true), cl=dv.getUint16(c+32,true), lo=dv.getUint32(c+42,true);
+    const nm=new TextDecoder().decode(u8.subarray(c+46,c+46+nl)); c+=46+nl+el+cl;
+    if(!/\.fit$/i.test(nm)) continue;
+    const st=lo+30+dv.getUint16(lo+26,true)+dv.getUint16(lo+28,true), data=u8.subarray(st,st+cs);
+    if(m===0) return data; if(m!==8) throw new Error('지원하지 않는 압축이에요');
+    const ds=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw')); return new Uint8Array(await new Response(ds).arrayBuffer()); }
+  throw new Error('zip 안에 FIT 파일이 없어요');
+}
+async function hrRuns_(){ if(Array.isArray(window.__gmRuns)&&window.__gmRuns.length) return window.__gmRuns; const r=await apiPost('garminActivities',{name:state.user, limit:40}); return r&&r.ok?(r.activities||[]):[]; }
+$('hrFetchBtn').onclick=async()=>{ const b=$('hrFetchBtn'); b.disabled=true; b.textContent='가민에서 받는 중…';
+  try{ const r=await apiPost('garminZoneFetch',{name:ME});
+    if(r&&r.ok&&r.got){ if(window.garminSync_) await window.garminSync_(false); renderSet(); toast(`⌚ 워치 심박 구간 ${r.got}개를 받았어요`); return; }
+    $('hrUpBox').hidden=false;
+    $('hrUpMsg').textContent = r&&r.requested ? '가민에 다시 보내 달라고 요청했어요. 몇 분 뒤 가민 연결의 [지금 동기화]를 누르면 들어올 수 있어요.' : '가민에서 지난 기록 파일을 바로 받지 못했어요.'+(r&&r.error?` (${r.error})`:'');
+  }finally{ b.disabled=false; b.textContent='⌚ 지난 러닝의 워치 심박 구간 받기'; } };
+$('hrUpFile').onchange=async e=>{ const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  try{
+    const fit=await unzipFirstFit_(new Uint8Array(await f.arrayBuffer()));
+    const fz=fitHrZones_(Array.from(fit)); if(!fz) throw new Error('이 파일에는 심박 구간 정보가 없어요');
+    const runs=(await hrRuns_()).filter(a=>a.id);
+    const ms=a=>Date.parse(String(a.start).replace(' ','T')+'+09:00');
+    const cand=runs.map(a=>({a, dt:fz.start?Math.abs(ms(a)/1000-fz.start):1e9})).filter(x=>(!fz.km || !x.a.km || Math.abs(x.a.km-fz.km)<=Math.max(0.3,x.a.km*0.03)) && x.dt<16*3600).sort((x,y)=>x.dt-y.dt);
+    if(!cand.length) throw new Error(`이 파일(${fz.start?new Date(fz.start*1000).toLocaleString('ko-KR'):'날짜 모름'})과 맞는 가민 기록을 못 찾았어요`);
+    const r=await apiPost('garminZoneSave',{name:ME, id:cand[0].a.id, fz});
+    if(!r||!r.ok) throw new Error((r&&r.error)||'저장하지 못했어요');
+    cand[0].a.fz=fz; if(window.garminSync_) await window.garminSync_(false); else await window.tpApplyGarmin(runs);
+    $('hrUpBox').hidden=true; renderSet(); toast(`⌚ ${String(cand[0].a.start).slice(0,10)} ${cand[0].a.km}km 러닝에 워치 심박 구간을 넣었어요`);
+  }catch(err){ toast(err.message||String(err)); }
+};
 $('hrMaxSave').onclick=async()=>{ const v=Math.round(Number($('hrMaxIn').value)||0);
   if(v && (v<120||v>230)){ toast('120~230 사이로 넣어 주세요'); return; }
   const zs=['hrZ2','hrZ3','hrZ4','hrZ5'].map(id=>Math.round(Number($(id).value)||0));
