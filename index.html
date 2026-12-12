@@ -8142,7 +8142,12 @@ function buildWeeks(fromW, scale){
 // 저장: 이 기기에 바로 + 크루 시트에 1.5초 모아서 (본인 이름으로만 저장·불러옴)
 let saveTimer=null;
 function save(){ if(!P) return; P.savedAt=new Date().toISOString(); LS.set(keyPlan(),P); clearTimeout(saveTimer); const who=ME, plan=P;
-  saveTimer=setTimeout(async()=>{ const r=await apiPost('savePlan',{name:who, plan}); if(!r||!r.ok) toast('훈련 계획을 서버에 저장하지 못했어요 · 이 기기에는 남아 있어요'); },1500); }
+  saveTimer=setTimeout(async()=>{
+    // keepalive 요청은 64KB가 넘으면 브라우저가 막음 → AI 일정·되돌리기 백업으로 커진 계획은 큰 요청용으로
+    const big=new TextEncoder().encode(JSON.stringify({action:'savePlan',name:who,plan})).length>60000;
+    let r=big ? await apiPostBig_('savePlan',{name:who, plan}, 60000) : await apiPost('savePlan',{name:who, plan});
+    if((!r||!r.ok) && !big) r=await apiPostBig_('savePlan',{name:who, plan}, 60000);   // 한 번 더
+    if(!r||!r.ok) toast('훈련 계획을 서버에 저장하지 못했어요 · 이 기기에는 남아 있어요'); },1500); }
 
 // ===================== 계획 화면 =====================
 let tab='goal', openWeeks=new Set();
@@ -9032,7 +9037,7 @@ async function tpEnter(){
     if(me!==ME) return;
     if(r && r.ok){ const sp=r.plan;
       if(tpUsable(sp) && (!P || !P.savedAt || (sp.savedAt||'')>P.savedAt)){ P=sp; LS.set(keyPlan(),P); showPlan(tab==='set'?'week':tab); }
-      else if(!sp && P){ save(); } }   // 서버에 없으면 이 기기 것을 올려 둠
+      else if(P && (!sp || (P.savedAt && (sp.savedAt||'')<P.savedAt))){ save(); } }   // 서버에 없거나 이 기기 것이 더 최근이면(예: 저장 실패했던 것) 올려 둠
   } else if(P && !$('plan').hidden) renderPlan(); else { renderRaceMode(); renderRecs(); fitRacePick(); }
   if(TP_OPEN_GOAL) openGoalAfterCard_(); else reconcileGoal_();
   tpLoadQuota();
