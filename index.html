@@ -1454,6 +1454,12 @@
         <button class="btn block" type="button" id="copyMd">계획을 글로 복사 (카톡·메모에 붙여넣기)</button>
       </div>
       
+      <div class="card" id="setHrCard">
+        <div class="card-h"><h3>❤️ 최대 심박</h3></div>
+        <p class="sub" style="margin:0 0 10px">심박 구간(Z1~Z5)과 AI 코칭의 기준이에요. 가민 워치에 설정된 최대 심박과 같게 넣어 주세요. 비워 두면 심박 구간은 빼고 평균 심박만 AI에 보내요.</p>
+        <div style="display:flex; gap:8px; align-items:center"><input id="hrMaxIn" type="number" inputmode="numeric" min="120" max="230" placeholder="예: 186" style="flex:1; min-width:0; height:44px; border-radius:10px; border:1px solid #d9d3c8; padding:0 12px; font:inherit; font-size:16px"><span>bpm</span><button class="btn" type="button" id="hrMaxSave">저장</button></div>
+        <p class="sub" id="hrMaxNote" style="margin:8px 0 0"></p>
+      </div>
       <div class="card" id="setGarminCard">
         <div class="card-h"><h3>⌚ 가민 연결</h3></div>
         <div id="setGarmin"></div>
@@ -8115,6 +8121,7 @@ function renderSet(){
        <div style="display:flex; gap:8px; flex-wrap:wrap"><button class="btn" type="button" data-gm="sync" id="gmSyncBtn">지금 동기화</button><button class="btn" type="button" data-gm="off">연결 끊기</button></div>`
     : `<p class="sub" style="margin:0 0 10px">연결하면 달린 기록이 훈련 일지·대회 기록에 자동으로 들어가고, 훈련 계획을 워치로 보낼 수 있어요.</p><button class="btn block" type="button" data-gm="connect">가민 연결</button>`;
   el.onclick=gmBarClick_;
+  { const mx=hrMaxOf_(P); $('hrMaxIn').value=Number(P.maxHr)||''; $('hrMaxNote').textContent = mx ? `지금 기준: ${mx.v}bpm (${mx.src}) · Z2 ${Math.round(mx.v*.6)}~${Math.round(mx.v*.7)-1} · Z3 ${Math.round(mx.v*.7)}~${Math.round(mx.v*.8)-1} · Z4 ${Math.round(mx.v*.8)}~${Math.round(mx.v*.9)-1} · Z5 ${Math.round(mx.v*.9)}+` : `아직 없어요${Number(P.maxHrSeen)>=120?` · 참고로 가민 기록 중 가장 높은 심박은 ${P.maxHrSeen}bpm이에요 (실제 최대보다 낮을 수 있어요)`:''}`; }
   renderAiState();
   const k=gemKey(); $('setAiState').textContent = k ? `내 키 ··${k.slice(-4)}` : '관리자 키';
 }
@@ -8427,7 +8434,7 @@ function aiPrompt(useGarmin, forExport, days){
   const wk=P.weeks.map(w=>`${w.no}주(${w.mon}~, ${w.phase}): `+w.days.filter(d=>d.type!=='none').map(d=>`${DOW[dow0(new Date(d.date))]} ${d.type==='rest'?'휴식':d.title}${d.done?(d.garminId&&!useGarmin?' [완료]':` [완료 ${d.actKm}km${durSec_(d)?' '+fmtDur_(durSec_(d)):''}${d.garminId&&d.note?' '+String(d.note).replace('⌚ 가민 · ',''):''}]`):''}`).join(', ')).join('\n');
   const since=ymd(addD(new Date(TODAY),-win)), dets=useGarmin && P.gmDetails ? Object.keys(P.gmDetails).filter(k=>k>=since).sort().slice(-cap) : [];
   const wkTxt = win>=9999 ? '계획 전체' : win===0 ? '오늘' : win%7===0 ? `최근 ${win/7}주` : `최근 ${win}일`;
-  const dx=dets.length ? `\n[${wkTxt} 러닝 상세 (가민, 구간은 페이스/평균심박. 심박 드리프트=전반 대비 후반 효율 저하 %, 5% 넘으면 유산소 기반 부족 신호. 심박구간 Z1~Z5=최고심박의 70/80/87/93% 기준)]\n${dets.map(k=>`${k} ${P.gmDetails[k]}`).join('\n')}` : '';
+  const dx=dets.length ? `\n[${wkTxt} 러닝 상세 (가민, 구간은 페이스/평균심박. 심박 드리프트=전반 대비 후반 효율 저하 %, 5% 넘으면 유산소 기반 부족 신호. 심박구간 Z1~Z5=개인 최대심박의 60/70/80/90% 경계(가민 기본), 심박구간이 없는 날은 구간 정보 없음)]${hrMaxOf_(P)?`\n개인 최대 심박: ${hrMaxOf_(P).v}bpm (러너가 직접 입력)`:'\n개인 최대 심박: 입력 안 함 (심박구간을 추정하지 말 것)'}\n${dets.map(k=>`${k} ${P.gmDetails[k]}`).join('\n')}` : '';
   const ex=useGarmin && Array.isArray(P.extra) && P.extra.length ? `\n[계획 밖 추가 러닝 (가민)]\n${P.extra.filter(x=>(mode==='export'||mode==='exec')?x.date>=since:true).slice((mode==='export'||mode==='exec')?-cap:-20).map(x=>`${x.date} ${x.km}km ${fmtDur_(durSec_(x))} ${String(x.note||'').replace('⌚ 가민 · ','')}`).join('\n')}` : '';
   return `너는 한국 러닝 크루의 마라톤 코치야. 아래 러너의 정보를 보고 한국어로, 짧고 구체적으로 답해.
 [목표] ${tg.name} / ${tg.date} / ${tg.event} ${tg.dist}km / 오늘 ${ymd(TODAY)} / 목표 기록 ${fmtT(P.goalSec)} (평균 ${fmtP(z.mp)}/km)
@@ -8566,6 +8573,12 @@ function openSetup(){
 $('recAuto').onclick=()=>{ initRecs(); renderRecs(); toast('내 대회 기록에서 다시 골랐어요'); };
 $('redoBtn').onclick=openSetup; $('phEdit').onclick=openSetup;
 $('editCancel').onclick=()=>{ $('setup').hidden=true; $('plan').hidden=false; tpScrollTop(); };
+$('hrMaxSave').onclick=async()=>{ const v=Math.round(Number($('hrMaxIn').value)||0);
+  if(v && (v<120||v>230)){ toast('120~230 사이로 넣어 주세요'); return; }
+  P.maxHr=v||null; save();
+  if(Array.isArray(window.__gmRuns)) await window.tpApplyGarmin(window.__gmRuns);   // 가민 상세 글을 새 기준으로 다시 씀
+  else if((state.garmin||[]).includes(ME) && window.garminSync_) await window.garminSync_(false);
+  renderSet(); toast(v?`최대 심박 ${v}bpm으로 정했어요`:'최대 심박을 지웠어요'); };
 $('copyMd').onclick=async()=>{ const z=zones(); const txt=[`[${P.target.name}] ${P.target.date} ${P.target.event} 목표 ${fmtT(P.goalSec)} (${fmtP(z.mp)}/km)`,'',...P.weeks.map(w=>`${w.no}주 ${w.phase}\n`+w.days.filter(d=>d.type!=='none').map(d=>` ${mdd(new Date(d.date))}(${DOW[dow0(new Date(d.date))]}) ${d.type==='rest'?'휴식':d.title}${d.done?' ✓':''}`).join('\n'))].join('\n');
   try{ await navigator.clipboard.writeText(txt); toast('복사했어요'); }catch(e){ sheet(`<h3>아래 글을 길게 눌러 복사하세요</h3><textarea class="in" rows="12" readonly>${esc(txt)}</textarea><div class="acts"><button class="btn" type="button" id="sCancel">닫기</button></div>`,()=>{ $('sCancel').onclick=closeSheet; }); } };
 $('makeBtn').onclick=makePlan;
@@ -8807,8 +8820,11 @@ window.tpApplyGarmin=async function(runs){
   let n=0;
   // 가민 상세 요약(1km 구간·전후반·심박 드리프트·심박 구간) → 날짜별 짧은 글로 보관, AI 코칭에 씀 (최근 60개)
   plan.gmDetails=plan.gmDetails&&typeof plan.gmDetails==='object'?plan.gmDetails:{};
+  window.__gmRuns=runs;
+  { const seen=Math.max(Number(plan.maxHrSeen)||0, ...runs.map(a=>Number(a.maxHr)||0).filter(v=>v<=230)); if(seen>=120) plan.maxHrSeen=seen; }
+  const mx=hrMaxOf_(plan);
   Object.keys(byDate).forEach(date=>{ const best=byDate[date].filter(a=>a.detail).sort((a,b)=>b.km-a.km)[0]; if(!best) return;
-    const txt=gmDetailText_(best); if(txt && plan.gmDetails[date]!==txt){ plan.gmDetails[date]=txt; n++; } });
+    const txt=gmDetailText_(best, mx); if(txt && plan.gmDetails[date]!==txt){ plan.gmDetails[date]=txt; n++; } });
   { const ks=Object.keys(plan.gmDetails).sort(); ks.slice(0,Math.max(0,ks.length-200)).forEach(k=>delete plan.gmDetails[k]); }
   Object.keys(byDate).forEach(date=>{
     if(first && date<first || date>last) return;
@@ -8874,7 +8890,13 @@ async function sendWeekToGarmin_(wi, btn){
   if(ok.length && !(r.fail||[]).length) toast(`⌚ ${ok.length}개를 보냈어요. 워치를 동기화하면 들어와요`);
   else toast(`⌚ ${ok.length}개 보냄${(r&&r.fail||[]).length?` · ${r.fail.length}개 실패 (${r.fail[0].error})`:''}${r&&r.error?` · ${r.error}`:''}`);
 }
-function gmDetailText_(a){
+// 개인 최대 심박: 설정에 직접 넣은 값만 씀 (기록 중 최고값은 쉬운 러닝만 있으면 실제보다 낮아서 구간이 높게 나옴)
+function hrMaxOf_(plan){ const m=Number(plan&&plan.maxHr)||0; return m>=120 ? {v:m, src:'직접 입력'} : null; }
+// 가민 기본 심박 구간: 최대 심박의 60/70/80/90% (Z1 <70%는 60% 미만 포함)
+function hrZones_(hist, mx){ if(!hist||!Array.isArray(hist.s)||!mx) return null; const z=[0,0,0,0,0]; let t=0;
+  hist.s.forEach((sec,k)=>{ if(!sec) return; const r=(hist.lo+k)/mx; z[r<0.6?0:r<0.7?1:r<0.8?2:r<0.9?3:4]+=sec; t+=sec; });
+  return t? z.map(x=>Math.round(x/t*100)) : null; }
+function gmDetailText_(a, mx){
   const D=a.detail||{}, P2=sec=>sec>0?`${Math.floor(sec/60)}:${String(Math.round(sec%60)).padStart(2,'0')}`:'-';
   let sp=Array.isArray(D.splits)?D.splits:[];
   let unit='1km';
@@ -8883,7 +8905,9 @@ function gmDetailText_(a){
   if(sp.length) parts.push(`구간(${unit}) `+sp.map(x=>`${P2(x[0])}${x[1]?'/'+x[1]:''}`).join(' '));
   if(D.h1&&D.h2) parts.push(`전반 ${P2(D.h1.pace)}·심박${D.h1.hr}·케이던스${D.h1.cad} → 후반 ${P2(D.h2.pace)}·심박${D.h2.hr}·케이던스${D.h2.cad}`);
   if(D.drift!=null) parts.push(`심박 드리프트 ${D.drift}%`);
-  if(Array.isArray(D.zones)) parts.push(`심박구간(최고${D.maxHr}) `+D.zones.map((z,i)=>`Z${i+1} ${z}%`).join(' '));
+  if(a.hr) parts.push(`평균심박 ${Math.round(a.hr)}${mx?`(최대심박의 ${Math.round(a.hr/mx.v*100)}%)`:''}${D.maxHr?` · 이 러닝 최고 ${D.maxHr}`:''}`);
+  const zs=mx && hrZones_(D.hist, mx.v);   // 예전 기록(v1)은 '그 러닝의 최고 심박' 기준이라 틀려서 구간을 쓰지 않음
+  if(zs) parts.push(`심박구간 `+zs.map((z,i)=>`Z${i+1} ${z}%`).join(' '));
   return parts.join(' | ').slice(0,700);
 }
 window.tpRenderWeeks=()=>{ if(P && !$('plan').hidden && tab==='week') renderWeeks(); };
