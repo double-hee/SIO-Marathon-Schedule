@@ -7581,6 +7581,8 @@ if('serviceWorker' in navigator){
   // ----- 기록 새로고침: 업체별 주기. 완주했거나 대회가 끝난 사람은 다시 묻지 않음 -----
   async function refresh(){
     if(!EV || EV.provider==='sportstats') return;
+    if(tzNow_(TZ).date < RACE_DAY){   // 현지 날짜로 아직 대회 전날이면 가져오지 않음 (해외 대회는 한국 날짜가 하루 빠름)
+      $('trkMsg').textContent=`아직 대회 전이에요 (현지 ${RACE_DAY.slice(5).replace('-','/')}). 대회 날이 되면 자동으로 기록을 가져와요.`; $('trkBusy').hidden=true; return; }
     if(BUSY){ AGAIN=true; return; }
     const targets=RUNNERS.filter(r=>!r.loaded || r.cached || (!finished(r) && !raceOver()));
     if(!targets.length){ autoSaveResult_().catch(()=>{}); return; }   // 이미 완주 기록을 갖고 있어도 달성 기록 저장은 확인
