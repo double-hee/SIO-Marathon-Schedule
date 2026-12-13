@@ -4938,7 +4938,7 @@ function admRender_(){
       ${admBars_(admLess_(D.feat,'feat'),v=>v+'회')}
       <div class="adm-sec">상위 검색어 (${ADM_.year}년)</div>
       ${admBars_(admLess_(D.search,'search'),v=>v+'회')}
-      <div class="adm-note">방문은 앱을 열거나 30분 넘게 쉬었다 다시 열 때 1회로 세요. 기능·검색어는 합계와 함께 마스터·관리자 몫을 따로 모아 뺄 수 있어요. 기록은 1년 보관해요.</div>
+      <div class="adm-note">방문은 앱을 열거나 30분 넘게 쉬었다 다시 열 때 1회로 세요. 기능·검색어는 합계와 함께 마스터·관리자 몫을 따로 모아 뺄 수 있어요. 기록은 올해와 작년 것을 보관하고, 새해가 되면 재작년 것을 지워요.</div>
       ${state.user===MASTER_NAME?`<button type="button" class="btn sm" id="admReset" style="margin-top:12px; color:#b23a2b; border-color:#e8c5bf;">통계 초기화 (접속·기능·검색어)</button>`:''}`;
   }else if(ADM_.view==='ai'){
     const A=D.ai, ms=Object.keys(A.month||{}).sort(), tot=ms.reduce((t,m)=>{ const x=A.month[m]; return [t[0]+x[0],t[1]+x[1],t[2]+x[2],t[3]+x[3],t[4]+x[4]]; },[0,0,0,0,0]);
