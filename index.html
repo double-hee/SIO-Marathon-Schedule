@@ -5049,12 +5049,23 @@ function pushLostState_(){
   if(Notification.permission==='granted') return 'off';   // 저장 데이터만 지워지고 권한은 남은 경우
   return '';
 }
+// 앱을 막 열거나 돌아온 순간엔 폰이 알림 권한을 잠깐 '미정'으로 알려 주는 경우가 있어, 2초 뒤에도 꺼져 있을 때만 안내
+let PL_TIMER_=null;
 function renderPushLost_(){
   const bar=document.getElementById('pushLostBar'); if(!bar) return;
+  if(!pushLostState_()){ clearTimeout(PL_TIMER_); PL_TIMER_=null; if(!bar.hidden){ bar.hidden=true; requestAnimationFrame(()=>window.positionFab&&window.positionFab()); } return; }
+  if(bar.hidden && !PL_TIMER_){ PL_TIMER_=setTimeout(()=>{ PL_TIMER_=null; showPushLost_(); }, 2000); return; }
+  if(!bar.hidden) showPushLost_();
+}
+function showPushLost_(){
+  const bar=document.getElementById('pushLostBar'); if(!bar) return;
+  const b=document.getElementById('alertBtn'); if(b) b.classList.toggle('on', pushOn_());
   const st=pushLostState_(); bar.hidden=!st; if(!st) return;
-  bar.innerHTML = st==='denied'
+  const html = st==='denied'
     ? `<span>🔕 이 기기 알림이 <b>차단</b>됐어요. 크롬 설정 → 사이트 설정 → 알림에서 이 앱을 허용해 주세요.</span><button type="button" class="x" data-pl="x" aria-label="닫기">✕</button>`
     : `<span>🔕 이 기기 알림이 꺼져 있어요<small class="pl-why">${Notification.permission==='granted'?'알림 권한은 있는데 이 기기 등록 정보가 지워졌어요 (앱 데이터 삭제 등)':'폰·크롬이 이 앱의 알림 권한을 거둬 갔어요'}</small></span><button type="button" class="go" data-pl="on">다시 켜기</button><button type="button" class="x" data-pl="x" aria-label="닫기">✕</button>`;
+  if(bar.dataset.h!==html){ bar.innerHTML=html; bar.dataset.h=html; }   // 같은 내용이면 다시 그리지 않음 (버튼이 눌리는 중에 바뀌지 않게)
+  requestAnimationFrame(()=>window.positionFab&&window.positionFab());   // 띠가 생기면 아래 내용이 밀리니 계산기 버튼 자리도 다시
 }
 document.addEventListener('click', async e=>{
   const t=e.target.closest('#pushLostBar [data-pl]'); if(!t) return;
