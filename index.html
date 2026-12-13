@@ -2047,8 +2047,8 @@
       <h2 class="t-h">구간 기록</h2>
       <div class="t-panel t-scroll"><table id="trkTbl"></table></div>
     </div>
-    <details class="t-note"><summary>사이트에서 읽어온 원본 행 보기</summary><pre id="trkRaw" style="white-space:pre-wrap; font-family:'Roboto Mono',monospace; font-size:11.5px;">아직 가져오지 않았어요.</pre></details>
-    <p class="t-note"><span id="trkSrcNote"></span> 예상 기록은 고른 기준(최근 구간 페이스 또는 지금까지의 평균 페이스)을 남은 거리에 그대로 적용해 계산해요. 원본 기록: <span id="trkLinks"></span></p>
+    <details class="t-note" id="trkRawBox"><summary>사이트에서 읽어온 원본 행 보기</summary><pre id="trkRaw" style="white-space:pre-wrap; font-family:'Roboto Mono',monospace; font-size:11.5px;">아직 가져오지 않았어요.</pre></details>
+    <p class="t-note"><span id="trkSrcNote"></span> <span id="trkEstExplain">예상 기록은 고른 기준(최근 구간 페이스 또는 지금까지의 평균 페이스)을 남은 거리에 그대로 적용해 계산해요. </span>원본 기록: <span id="trkLinks"></span></p>
     <a class="t-live" id="trkLiveLink" href="#" target="_blank" rel="noopener">▶ 유튜브에서 중계 찾기</a>
   </div>
 </div>
@@ -7356,9 +7356,11 @@ if('serviceWorker' in navigator){
       else toast('저장하지 못했어요: '+((r&&r.error)||'')); });
     $('trkLinks').innerHTML=`<a href="${base}" target="_blank" rel="noopener">RTRT ${esc(EV.name||EV.id)}</a>`;
     $('trkMsg').textContent=''; $('trkRaw').textContent='RTRT는 공식 트래커 화면으로 연결돼요.'; setSub();
+    $('trkRawBox').hidden=true; $('trkEstExplain').hidden=true;   // 앱이 계산하지 않으니 원본 행·예상 기록 설명은 숨김
   }
   function linkOnlyView(){
     if(EV.provider==='rtrt') return rtrtLinkView();
+    $('trkRawBox').hidden=false; $('trkEstExplain').hidden=false;
     const base='https://sportstats.one/event/'+encodeURIComponent(EV.id);
     $('trkLoading').hidden=true; $('trkBoard').hidden=true; $('trkPick').hidden=true; $('trkUpdated').textContent='–';
     ['trkRefreshBtn','trkEditBtn'].forEach(id=>{ $(id).style.display='none'; });
@@ -7834,6 +7836,7 @@ if('serviceWorker' in navigator){
   async function startRace(raceId, keepOpen){
     const race=state.races.find(r=>r.id===raceId); if(!race) return;
     SESSION++; const my=SESSION; stopTimers(); BUSY=false; AGAIN=false;
+    $('trkRawBox').hidden=false; $('trkEstExplain').hidden=false;
     RACE=race; FOLDED=true; TZ=raceTz_(race); RACE_DAY=toDateInputValue_(race.raceDate)||'9999-12-31'; XH=null; CH=null; SEL=new Set(); UPDATED='--:--:--'; NAMETRY=0;
     const built=buildRunners(raceId); DATA=[];
     HIDDEN=lsGet('sio-trk-hide-'+raceId,[])||[]; OV=lsGet('sio-trk-ov-'+raceId,{})||{};
