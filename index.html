@@ -277,6 +277,8 @@
   /* 회원 관리 */
   .mm-add{display:flex; gap:8px; margin-bottom:10px;}
 
+  .rtrt-ppl{display:grid; gap:8px; margin-top:10px;} .rtrt-p{display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; background:#f6f4ef;}
+  .rtrt-n{flex:1; min-width:110px;} .rtrt-set{flex-basis:100%;} .rtrt-set input{width:100%; box-sizing:border-box; height:34px; border-radius:8px; border:1px solid #d9d3c8; padding:0 8px; font:inherit; font-size:13px;}
   .push-lost{display:flex; align-items:center; gap:8px; margin:8px 12px 0; padding:9px 10px 9px 12px; border-radius:12px; background:#FFF1E0; color:#6b3a00; font-size:13.5px; line-height:1.45;}
   .push-lost span{flex:1;} .push-lost b{color:#b23a2b;}
   .push-lost .go{flex:0 0 auto; white-space:nowrap; height:32px; padding:0 12px; border-radius:8px; border:0; background:#d9472b; color:#fff; font:inherit; font-weight:700; font-size:13px; cursor:pointer;}
@@ -7327,16 +7329,33 @@ if('serviceWorker' in navigator){
   // SportStats: 기록을 앱이 읽지 않고, 대회 추적·검색 페이지로 가는 링크와 내 배번만 보여준다
   // RTRT: 공개 API가 없어(접속 키가 필요) 링크로 연결. 공식 API 키를 받으면 스크립트 속성 RTRT_APPID·RTRT_TOKEN + 아래 rtrt.linkOnly를 끄면 앱 안 기록으로 바뀜
   function rtrtLinkView(){
-    const base=RTRT_URL(EV.id);
+    const base=RTRT_URL(EV.id), pids=EV.pids||{}, adm=isAdmin_();
     $('trkLoading').hidden=true; $('trkBoard').hidden=true; $('trkPick').hidden=true; $('trkUpdated').textContent='–';
     ['trkRefreshBtn','trkEditBtn'].forEach(id=>{ $(id).style.display='none'; });
     const empty=$('trkEmpty'); empty.hidden=false;
-    const who=[...RUNNERS].sort(byName).map(r=>r.name+(r.bib?' #'+r.bib:'')).concat(MISSING.filter(m=>m.state!=='found').map(m=>m.lookup)).filter(Boolean);
-    empty.innerHTML=`<b>이 대회는 RTRT 공식 트래커로 기록을 확인해요.</b><br>RTRT는 외부 앱이 기록을 읽어 가는 걸 허용하지 않아서, 앱에서 구간 기록·예상 도착을 계산하지 못하고 링크로 연결해요.<div class="t-alts" style="margin-top:10px;">`+
-      `<a class="small-action-inline btn-info-text" href="${base}" target="_blank" rel="noopener">📍 RTRT 공식 트래커 열기</a></div>`+
-      (who.length?`<div class="t-sub" style="margin-top:8px;">트래커에서 찾을 이름·배번: ${who.map(esc).join(', ')}</div>`:'');
+    const ppl=[...RUNNERS].sort(byName).map(r=>({name:r.name, bib:r.bib})).concat(MISSING.filter(m=>m.state!=='found').map(m=>({name:m.lookup||m.name, bib:''})));
+    const dash=pid=>base+'#/dash/'+encodeURIComponent(pid);
+    empty.innerHTML=`<b>이 대회는 RTRT 공식 트래커로 기록·위치를 봐요.</b><div class="t-sub" style="margin-top:4px;">RTRT는 외부 앱이 기록을 읽어 가는 걸 허용하지 않아서, 공식 트래커 화면을 그대로 띄워요.</div>
+      <div class="rtrt-ppl">${ppl.map(p=>{ const pid=pids[p.name];
+        return `<div class="rtrt-p"><div class="rtrt-n"><b>${esc(p.name)}</b>${p.bib?` <span class="t-sub">#${esc(p.bib)}</span>`:''}</div>
+          ${pid?`<button type="button" class="small-action-inline btn-info-text" data-rtv="${esc(pid)}">📍 위치·기록 보기</button><a class="t-sub" href="${dash(pid)}" target="_blank" rel="noopener">새 창</a>`
+               :`<span class="t-sub">${adm?'':'링크 없음'}</span>`}
+          ${adm?`<div class="rtrt-set"><input placeholder="RTRT 링크 붙여넣기 (…#/dash/R…)" data-rtname="${esc(p.name)}" value="${pid?esc(dash(pid)):''}"></div>`:''}</div>`; }).join('')}</div>
+      <div id="rtrtFrameBox" hidden><iframe id="rtrtFrame" title="RTRT 공식 트래커" allow="geolocation; web-share" style="width:100%; height:620px; border:0; border-radius:12px; background:#fff;"></iframe>
+        <div class="t-sub" style="margin-top:4px;">화면이 비어 있으면 위의 <b>새 창</b>으로 열어 주세요.</div></div>
+      <div class="t-alts" style="margin-top:10px;"><a class="small-action-inline btn-info-text" href="${base}" target="_blank" rel="noopener">📍 RTRT 공식 트래커 전체 열기</a></div>
+      ${adm?`<div class="t-sub" style="margin-top:6px;">관리자: RTRT에서 크루원을 찾아 연 화면의 주소를 각 칸에 붙여 넣으면 크루 모두에게 버튼이 생겨요.</div>`:''}`;
+    empty.querySelectorAll('[data-rtv]').forEach(b=>b.onclick=()=>{ const box=$('rtrtFrameBox'), f=$('rtrtFrame'), u=dash(b.dataset.rtv);
+      if(!box.hidden && f.dataset.u===u){ box.hidden=true; return; } f.src=u; f.dataset.u=u; box.hidden=false; box.scrollIntoView({behavior:'smooth', block:'start'}); });
+    empty.querySelectorAll('[data-rtname]').forEach(inp=>inp.onchange=async()=>{
+      const v=inp.value.trim(), m=v.match(/#\/dash\/([A-Za-z0-9]{4,20})/)||v.match(/^([A-Za-z0-9]{4,20})$/);
+      if(v && !m){ toast('RTRT 참가자 화면 주소(…#/dash/R…)를 붙여 넣어 주세요'); return; }
+      const np={...(EV.pids||{})}; if(m) np[inp.dataset.rtname]=m[1]; else delete np[inp.dataset.rtname];
+      const r=await apiPost('trkSetEvent',{name:state.user, raceId:RACE.id, ev:{provider:EV.provider, id:EV.id, name:EV.name, pids:np}});
+      if(r&&r.ok){ state.trkEv=r.trkEv||state.trkEv; EV.pids=(r.trkEv&&r.trkEv[RACE.id]&&r.trkEv[RACE.id].pids)||np; lsSet(evKey(RACE.id),EV); toast(m?`${inp.dataset.rtname} 링크를 크루 모두에게 넣었어요`:'링크를 뺐어요'); rtrtLinkView(); }
+      else toast('저장하지 못했어요: '+((r&&r.error)||'')); });
     $('trkLinks').innerHTML=`<a href="${base}" target="_blank" rel="noopener">RTRT ${esc(EV.name||EV.id)}</a>`;
-    $('trkMsg').textContent=''; $('trkRaw').textContent='RTRT는 링크로만 연결돼요.'; setSub();
+    $('trkMsg').textContent=''; $('trkRaw').textContent='RTRT는 공식 트래커 화면으로 연결돼요.'; setSub();
   }
   function linkOnlyView(){
     if(EV.provider==='rtrt') return rtrtLinkView();
@@ -7825,7 +7844,8 @@ if('serviceWorker' in navigator){
     EV=lsGet(evKey(raceId),null);
     { const sh=(state.trkEv||{})[raceId];   // 관리자가 크루 전체에 정해 둔 기록 사이트 (내가 그 뒤에 직접 바꾼 게 아니면 따름)
       if(sh && sh.provider && (!EV || ((EV.provider!==sh.provider || String(EV.id)!==String(sh.id)) && !(EV.setAt && EV.setAt>sh.at)))){
-        EV={provider:sh.provider, id:sh.id, name:sh.name||race.raceName, query:race.raceName, date:'', auto:{confidence:'high', via:'관리자 설정'}, shared:true}; lsSet(evKey(raceId),EV); } }
+        EV={provider:sh.provider, id:sh.id, name:sh.name||race.raceName, query:race.raceName, date:'', auto:{confidence:'high', via:'관리자 설정'}, shared:true}; lsSet(evKey(raceId),EV); }
+      if(sh && EV && EV.provider===sh.provider && String(EV.id)===String(sh.id)) EV.pids=sh.pids||{}; }
     $('trkTitle').textContent=race.raceName; renderSwitch();
     fetchCourses_(raceId).then(()=>{ if(RACE && RACE.id===raceId) renderMap(nowSec()); }).catch(()=>{});   // 코스 지도: 저장된 코스로 먼저 그리고, 새로 받아와 갱신
     const dOk=/^\d{4}-\d{2}-\d{2}$/.test(RACE_DAY)&&RACE_DAY<'9999';
