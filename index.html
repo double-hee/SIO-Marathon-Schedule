@@ -294,7 +294,7 @@
   .pa-b{flex:0 0 auto; height:36px; padding:0 10px; border-radius:10px; border:1px solid #d9d3c8; background:#fff; font:inherit; font-size:13px; font-weight:700; cursor:pointer;}
   .push-lost[hidden]{display:none;}   /* display:flex가 hidden을 덮지 않게 */
   .push-lost{display:flex; align-items:center; gap:8px; margin:8px 12px 0; padding:9px 10px 9px 12px; border-radius:12px; background:#FFF1E0; color:#6b3a00; font-size:13.5px; line-height:1.45;}
-  .push-lost span{flex:1;} .push-lost b{color:#b23a2b;}
+  .push-lost span{flex:1;} .pl-why{display:block; font-size:11.5px; color:#8a6a40; margin-top:2px;} .push-lost b{color:#b23a2b;}
   .push-lost .go{flex:0 0 auto; white-space:nowrap; height:32px; padding:0 12px; border-radius:8px; border:0; background:#d9472b; color:#fff; font:inherit; font-weight:700; font-size:13px; cursor:pointer;}
   .push-lost .x{flex:0 0 auto; border:0; background:none; color:#8a6a40; font-size:15px; padding:4px; cursor:pointer;}
   .ai-plan-tb{overflow-x:auto;} .ai-plan-tb table{width:100%; border-collapse:collapse; font-size:13px;} .ai-plan-tb th,.ai-plan-tb td{padding:5px 6px; border-bottom:1px solid #eee7dc; text-align:left; white-space:nowrap;} .ai-plan-tb th{font-size:12px; color:#7a7368;}
@@ -5054,7 +5054,7 @@ function renderPushLost_(){
   const st=pushLostState_(); bar.hidden=!st; if(!st) return;
   bar.innerHTML = st==='denied'
     ? `<span>🔕 이 기기 알림이 <b>차단</b>됐어요. 크롬 설정 → 사이트 설정 → 알림에서 이 앱을 허용해 주세요.</span><button type="button" class="x" data-pl="x" aria-label="닫기">✕</button>`
-    : `<span>🔕 이 기기 알림이 꺼져 있어요</span><button type="button" class="go" data-pl="on">다시 켜기</button><button type="button" class="x" data-pl="x" aria-label="닫기">✕</button>`;
+    : `<span>🔕 이 기기 알림이 꺼져 있어요<small class="pl-why">${Notification.permission==='granted'?'알림 권한은 있는데 이 기기 등록 정보가 지워졌어요 (앱 데이터 삭제 등)':'폰·크롬이 이 앱의 알림 권한을 거둬 갔어요'}</small></span><button type="button" class="go" data-pl="on">다시 켜기</button><button type="button" class="x" data-pl="x" aria-label="닫기">✕</button>`;
 }
 document.addEventListener('click', async e=>{
   const t=e.target.closest('#pushLostBar [data-pl]'); if(!t) return;
