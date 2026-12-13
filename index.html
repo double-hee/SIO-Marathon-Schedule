@@ -2633,6 +2633,7 @@ let RTRT_CUR_=null;   // 지금 띄운 트래커 {ev, shared, frame}
 window.addEventListener('message', e=>{
   if(!RTRT_CUR_ || !/(^|\.)rtrt\.me$/.test((()=>{ try{ return new URL(e.origin).hostname; }catch(_){ return ''; } })())) return;
   const C=RTRT_CUR_, d=e.data;
+  try{ (window.__rtrtLog=window.__rtrtLog||[]).push(new Date().toTimeString().slice(0,8)+' '+(typeof d==='string'?d:JSON.stringify(d)).slice(0,400)); if(window.__rtrtLog.length>80) window.__rtrtLog.shift(); }catch(_){}   // 점검용: RTRT가 보낸 메시지
   if(typeof d==='string'){
     if(d.indexOf('getlocalstore')===0){ try{ C.frame.contentWindow.postMessage({task:'getlocalstore', data:rtrtMerged_(C.ev, C.shared)},'*'); }catch(_){} }
     else if(d.indexOf('open=')===0){ window.open(d.replace(/^open=/,''),'_blank'); }
@@ -7388,10 +7389,13 @@ if('serviceWorker' in navigator){
         <div class="rtrt-ppl">${ppl.map(p=>`<div class="rtrt-p"><div class="rtrt-n"><b>${esc(p.name)}</b>${p.bib?` <span class="t-sub">#${esc(p.bib)}</span>`:''}${pids[p.name]?' ✅':''}</div>
           ${pids[p.name]?`<button type="button" class="small-action-inline btn-info-text" data-rtgo="${esc(pids[p.name])}">이 사람 화면 열기</button>`:''}
           <div class="rtrt-set"><input placeholder="RTRT 링크 붙여넣기 (…#/dash/R…)" data-rtname="${esc(p.name)}" value="${pids[p.name]?esc(dash(pids[p.name])):''}"></div></div>`).join('')}</div>
-        <button type="button" class="small-action-inline btn-info-text" id="rtrtShare" style="margin-top:8px;">이 기기 추적 목록을 크루에 공유</button></details>`:''}`;
+        <button type="button" class="small-action-inline btn-info-text" id="rtrtShare" style="margin-top:8px;">이 기기 추적 목록을 크루에 공유</button>
+        <details style="margin-top:10px;"><summary class="t-sub">점검: RTRT가 보낸 메시지 보기</summary><button type="button" class="small-action-inline btn-info-text" id="rtrtLogCopy" style="margin-top:6px;">복사</button><pre id="rtrtLog" style="white-space:pre-wrap; font-size:11px; max-height:240px; overflow:auto; background:#f6f4ef; padding:8px; border-radius:8px;"></pre></details></details>`:''}`;
     const box=$('rtrtFrameBox'), openBox=page=>{ box.hidden=false; rtrtEmbed_(box, EV.id, sh.stash||null, page); $('rtrtAllBtn').classList.add('on'); box.scrollIntoView({behavior:'smooth', block:'start'}); };
     $('rtrtAllBtn').onclick=()=>{ if(!box.hidden){ box.hidden=true; box.innerHTML=''; RTRT_CUR_=null; $('rtrtAllBtn').classList.remove('on'); return; } openBox('/tracker'); };
     empty.querySelectorAll('[data-rtgo]').forEach(b=>b.onclick=()=>openBox('/dash/'+b.dataset.rtgo));
+    const logTxt=()=>'stash: '+JSON.stringify(rtrtStash_(EV.id))+'\n'+(window.__rtrtLog||[]).join('\n');
+    const lg=$('rtrtLog'); if(lg){ lg.closest('details').addEventListener('toggle',()=>{ lg.textContent=logTxt(); }); $('rtrtLogCopy').onclick=()=>{ lg.textContent=logTxt(); navigator.clipboard.writeText(logTxt()).then(()=>toast('복사했어요'),()=>toast('복사하지 못했어요')); }; }
     const shb=$('rtrtShare'); if(shb) shb.onclick=async()=>{
       const st=rtrtShareable_(EV.id, pids); if(!Object.keys(st).length){ toast('아직 이 기기 추적 목록에 크루원이 없어요. 각 사람 화면에서 ☆을 눌러 주세요'); return; }
       if(JSON.stringify(st).length>3000){ toast('추적 목록이 너무 커요'); return; }
