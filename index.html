@@ -2246,15 +2246,18 @@ function fmtDate(d){
   const days = ['일','월','화','수','목','금','토'];
   return `${dt.getFullYear()}.${String(dt.getMonth()+1).padStart(2,'0')}.${String(dt.getDate()).padStart(2,'0')} (${days[dt.getDay()]})`;
 }
-function daysUntil_(d){
+function raceOf_(e){ return (state.races||[]).find(r=>r.id===e.raceId) || null; }
+function daysUntil_(d, race){
+  // race를 주면 대회 현지 날짜 기준 (해외 대회는 한국보다 날짜가 늦게 바뀜)
+  if(race && typeof raceTz_==='function'){ const ds=toDateInputValue_(d); if(!ds) return null; return Math.round((Date.parse(ds)-Date.parse(tzNow_(raceTz_(race)).date))/864e5); }
   const dt = new Date(d);
   if(isNaN(dt)) return null;
   const today = new Date(); today.setHours(0,0,0,0);
   dt.setHours(0,0,0,0);
   return Math.round((dt-today)/86400000);
 }
-function ddayLabel_(d){
-  const diff = daysUntil_(d);
+function ddayLabel_(d, race){
+  const diff = daysUntil_(d, race);
   if(diff===null) return '';
   if(diff===0) return 'D-DAY';
   return diff>0 ? `D-${diff}` : `D+${Math.abs(diff)}`;
@@ -2594,6 +2597,8 @@ document.getElementById('logoutBtn').addEventListener('click', ()=>{
 function clockSig_(){
   const n=new Date(), parts=[`${n.getFullYear()}-${n.getMonth()}-${n.getDate()}`];
   (state.races||[]).forEach(r=>{ const sc=r && r.eventSchedules; if(sc && typeof sc==='object') Object.keys(sc).forEach(k=>parts.push(computeApplyStatus_(sc[k])||'')); });
+  // 해외 대회: 현지 날짜가 바뀌거나 '오늘 대회' 표시 시각(출발 1시간 전)이 되면 다시 그림
+  (state.races||[]).forEach(r=>{ try{ if(raceTz_(r)!=='Asia/Seoul' || r.time) parts.push(raceDayDiff_(r)+':'+(raceTodayOpen_(r)?1:0)); }catch(e){} });
   return parts.join('|');
 }
 let CLOCK_SIG_=null;
@@ -3142,7 +3147,7 @@ function renderMineList(){
     });
   }
   if(document.getElementById('mineHidePast').checked){
-    myEntries = myEntries.filter(e=>{ const diff = daysUntil_(e.raceDate); return diff===null || diff>=0; });
+    myEntries = myEntries.filter(e=>{ const diff = daysUntil_(e.raceDate, raceOf_(e)); return diff===null || diff>=0; });   // 현지 날짜로 하루 지나야 지난 대회
   }
   myEntries.sort((a,b)=> new Date(a.raceDate||'2999-01-01') - new Date(b.raceDate||'2999-01-01'));
 
@@ -3155,7 +3160,7 @@ function renderMineList(){
     return;
   }
 
-  const nextEntryId = myEntries.find(e=>{ const diff = daysUntil_(e.raceDate); return diff!==null && diff>=0; })?.id;
+  const nextEntryId = myEntries.find(e=>{ const diff = daysUntil_(e.raceDate, raceOf_(e)); return diff!==null && diff>=0; })?.id;
 
   container.innerHTML = myEntries.map(e=>{
     const rec = findRecord_(e, state.user);
@@ -3169,7 +3174,7 @@ function renderMineList(){
       : rec && (rec.goal || rec.result)
       ? `<div class="goalresult">${eventLabelText} ${rec.goal?('목표 '+rec.goal):''}${rec.goal&&rec.result?' · ':''}${rec.result?('기록 '+rec.result):''}</div>`
       : `<div>${eventLabelText} 기록 없음 · 탭해서 입력</div>`;
-    const dday = ddayLabel_(e.raceDate);
+    const dday = ddayLabel_(e.raceDate, raceOf_(e));
     const isNext = e.id === nextEntryId;
     const mySchedule = race && race.eventSchedules ? race.eventSchedules[e.event] : null;
     const myStatus = mySchedule ? computeApplyStatus_(mySchedule) : null;
@@ -3460,7 +3465,7 @@ function renderRacesList(){
     races = races.filter(r=>matchesRaceSearch_(r, racesSearchQuery));
   }
   if(document.getElementById('racesHidePast').checked){
-    races = races.filter(r=>{ const diff = daysUntil_(r.raceDate); return diff===null || diff>=0; });
+    races = races.filter(r=>{ const diff = daysUntil_(r.raceDate, r); return diff===null || diff>=0; });
   }
   const mineOnly = document.getElementById('racesMineOnly').checked;
   if(mineOnly){   // 내가 참가(대참·양도 포함)하는 대회만
@@ -3478,7 +3483,7 @@ function renderRacesList(){
     return;
   }
 
-  const nextRaceId = races.find(r=>{ const diff = daysUntil_(r.raceDate); return diff!==null && diff>=0; })?.id;
+  const nextRaceId = races.find(r=>{ const diff = daysUntil_(r.raceDate, r); return diff!==null && diff>=0; })?.id;
 
   container.innerHTML = races.map(r=>{
     const raceEntries = state.entries.filter(e=>e.raceId===r.id && visibleEntry_(e));
@@ -3498,7 +3503,7 @@ function renderRacesList(){
       return `<div class="event-participant-row"><span class="event-participant-label">${escapeHtml(eventLabel_(ev))}</span><span class="event-participant-names">${names}</span></div>`;
     }).join('');
 
-    const dday = ddayLabel_(r.raceDate);
+    const dday = ddayLabel_(r.raceDate, r);
     const isNext = r.id === nextRaceId;
     const raceOwnEvents = r.events ? r.events.split(',').map(s=>s.trim()).filter(Boolean) : eventsForRace;
     const applyPeriodHtml = renderApplyPeriodHtml_(r, raceOwnEvents);
@@ -4094,10 +4099,10 @@ function tzNow_(tz){
     .formatToParts(new Date()).forEach(x=>{ p[x.type]=x.value; });
   return { date:`${p.year}-${p.month}-${p.day}`, sec:(+p.hour%24)*3600 + +p.minute*60 + +p.second };
 }
-function raceDayDiff_(race){   // 한국 날짜 기준: 오늘 - 대회일 (일). 대회 당일 0, 전날 -1
+function raceDayDiff_(race){   // 대회 현지 날짜 기준: 오늘 - 대회일 (일). 대회 당일 0, 전날 -1
   const d = toDateInputValue_(race && race.raceDate);
   if(!d) return null;
-  return Math.round((Date.parse(tzNow_('Asia/Seoul').date) - Date.parse(d)) / 864e5);
+  return Math.round((Date.parse(tzNow_(raceTz_(race)).date) - Date.parse(d)) / 864e5);
 }
 /* ================= 코스 지도 (GPX/KML/TCX → OpenStreetMap) ================= */
 // 대회(·종목)별 코스 경로는 관리자가 올린 파일을 줄여서(최대 2000점) 시트에 저장. 기기에도 기억해 두고 바로 그린다
@@ -4516,9 +4521,11 @@ document.getElementById('raceCourseList').addEventListener('click', async e=>{
 });
 
 
-// 오늘(한국 날짜) 열리는 대회: 내가 참가한 대회 → 크루 참가자 많은 순
+// 오늘 열리는 대회 (현지 날짜·시각 기준: 대회 시간이 있으면 출발 1시간 전부터, 없으면 현지 대회 날 0시부터 그날 끝까지)
+function raceTodayOpen_(r){ if(raceDayDiff_(r)!==0) return false; const m=String(r.time||'').match(/^(\d{1,2}):(\d{2})/); if(!m) return true;
+  return tzNow_(raceTz_(r)).sec >= (+m[1])*3600+(+m[2])*60-3600; }
 function todayRaces_(){
-  return state.races.filter(r=>raceDayDiff_(r)===0).map(r=>{
+  return state.races.filter(raceTodayOpen_).map(r=>{
     const es=state.entries.filter(e=>e.raceId===r.id && (e.proxy || e.transfer!=='open') && visibleEntry_(e));
     return {race:r, n:es.length, mine:es.some(isMineEntry_)};
   }).sort((a,b)=>(b.mine-a.mine) || (b.n-a.n) || String(a.race.raceName).localeCompare(String(b.race.raceName),'ko'));
@@ -4564,7 +4571,7 @@ async function syncInterests_(){
   if(res.prefs){ ALERT_PREFS_={...ALERT_DEFAULT_, ...res.prefs}; saveAlertPrefsLocal_(); }
   refreshInterestViews_();
 }
-function raceUpcoming_(r){ const d=daysUntil_(r.raceDate); return d===null || d>=0; }
+function raceUpcoming_(r){ const d=daysUntil_(r.raceDate, r); return d===null || d>=0; }
 // 🔔는 신청 시작 시각 전까지만 보임 (신청 기간이 없으면 대회 30일 전까지)
 function raceBellVisible_(r){
   if(!r || !raceUpcoming_(r)) return false;
