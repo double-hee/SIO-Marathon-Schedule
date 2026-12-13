@@ -4867,7 +4867,7 @@ async function sgUpload_(q){
 }
 
 // ===== 앱 관리 (관리자): 회원 관리 · 통계 분석 · AI 사용량 =====
-let ADM_={view:'menu', year:'', noAdmin:false, data:null};
+let ADM_={view:'menu', year:'', noAdmin:false, noMaster:false, data:null};
 const KRW_=1400;
 function admOpen_(view){ ADM_.view=view||'menu'; open_('adminOverlay'); admRender_(); if(view!=='menu') admLoad_(); }
 async function admLoad_(){ $id_('admBody').insertAdjacentHTML('beforeend','<div class="adm-empty" id="admLoading">불러오는 중…</div>');
@@ -4890,7 +4890,7 @@ function admRender_(){
   }else if(!D){ b.innerHTML=back+'<div class="adm-empty">불러오는 중…</div>'; }
   else if(!D.ok){ b.innerHTML=back+`<div class="adm-empty">${escapeHtml(D.error)}</div>`; }
   else if(ADM_.view==='stats'){
-    const admins=new Set(D.admins||[]), skip=n=>ADM_.noAdmin&&admins.has(n);
+    const admins=new Set(D.admins||[]), skip=n=>(ADM_.noMaster&&n===MASTER_NAME)||(ADM_.noAdmin&&n!==MASTER_NAME&&admins.has(n));   // 마스터·관리자 따로 빼기
     const days=[]; for(let i=29;i>=0;i--){ const d=new Date(Date.now()-i*864e5+9*3600e3).toISOString().slice(0,10); days.push(d); }
     const uniq=d=>Object.keys((D.visit.daily||{})[d]||{}).filter(n=>!skip(n)).length;
     const sess=d=>Object.entries((D.visit.daily||{})[d]||{}).filter(([n])=>!skip(n)).reduce((t,[,v])=>t+v,0);
@@ -4898,7 +4898,7 @@ function admRender_(){
     const rank=Object.entries(D.visit.byName||{}).filter(([n])=>!skip(n)).sort((a,b)=>b[1]-a[1]);
     const total=rank.reduce((t,r)=>t+r[1],0);
     b.innerHTML=`${back}<h2>통계 분석</h2>
-      <div class="adm-row">${yearSel()}<label class="adm-tog"><input type="checkbox" id="admNoAdmin" ${ADM_.noAdmin?'checked':''}> 관리자 빼고 보기</label></div>
+      <div class="adm-row">${yearSel()}<label class="adm-tog"><input type="checkbox" id="admNoMaster" ${ADM_.noMaster?'checked':''}> 마스터 빼기</label><label class="adm-tog"><input type="checkbox" id="admNoAdmin" ${ADM_.noAdmin?'checked':''}> 관리자 빼기</label></div>
       <div class="adm-tiles">
         <div class="adm-tile"><div class="k">오늘 방문자</div><div class="v">${uniq(D.today)}명</div><div class="s">방문 ${sess(D.today)}회</div></div>
         <div class="adm-tile"><div class="k">최근 30일 방문자</div><div class="v">${new Set(days.flatMap(d=>Object.keys((D.visit.daily||{})[d]||{}).filter(n=>!skip(n)))).size}명</div><div class="s">방문 ${days.reduce((t,d)=>t+sess(d),0)}회</div></div>
@@ -4948,6 +4948,7 @@ function admRender_(){
     ADM_.view=v; admRender_(); if(v!=='menu' && !ADM_.data) admLoad_(); };
   const ys=$id_('admYear'); if(ys) ys.onchange=()=>{ ADM_.year=ys.value; ADM_.data=null; admRender_(); admLoad_(); };
   const na=$id_('admNoAdmin'); if(na) na.onchange=()=>{ ADM_.noAdmin=na.checked; admRender_(); };
+  const nm=$id_('admNoMaster'); if(nm) nm.onchange=()=>{ ADM_.noMaster=nm.checked; admRender_(); };
 }
 
 function raceSiteUrl_(r){ const m=String((r&&(r.applyUrl||r.link))||'').match(/https?:\/\/[^\s<>"']+/); return m ? m[0].replace(/[),.]+$/,'') : ''; }
