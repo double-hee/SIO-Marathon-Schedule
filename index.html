@@ -2656,7 +2656,8 @@ function rtrtStandalone_(raceId){   // 새 창(#rtrtview=대회): 크루 추적 
   const d=document.createElement('div'); d.className='rtrt-solo';
   d.innerHTML=`<div class="rtrt-solo-h"><b>${escapeHtml(race?race.raceName:sh.name||'RTRT')}</b><button type="button" aria-label="닫기">✕</button></div><div class="rtrt-solo-b"></div>`;
   d.querySelector('button').onclick=()=>{ RTRT_CUR_=null; d.remove(); }; document.body.appendChild(d);
-  rtrtEmbed_(d.querySelector('.rtrt-solo-b'), sh.id, sh.stash||null, '/tracker');
+  const ids=Object.keys(sh.pids||{}).sort((a,b)=>a.localeCompare(b,'ko')).map(n=>sh.pids[n]);
+  rtrtEmbed_(d.querySelector('.rtrt-solo-b'), sh.id, null, ids.length?'/dash/'+ids.join(','):'/tracker/list');   // RTRT는 #/dash/PID1,PID2,… 로 여러 명을 한 화면에
 }
 function applyDeepLink_(){
   const h=PENDING_LINK_; if(!h) return; PENDING_LINK_='';
@@ -7380,27 +7381,17 @@ if('serviceWorker' in navigator){
     const ppl=[...RUNNERS].sort(byName).map(r=>({name:r.name, bib:r.bib})).concat(MISSING.filter(m=>m.state!=='found').map(m=>({name:m.lookup||m.name, bib:''})));
     const dash=pid=>base+'#/dash/'+encodeURIComponent(pid), withLink=ppl.filter(p=>pids[p.name]), allSet=ppl.length && withLink.length===ppl.length;
     const allUrl=location.origin+location.pathname+'#rtrtview='+encodeURIComponent(RACE.id), shared=sh.stash&&Object.keys(sh.stash).length;
-    empty.innerHTML=`<b>이 대회는 RTRT 공식 트래커로 기록·위치를 봐요.</b><div class="t-sub" style="margin-top:4px;">크루원을 RTRT 추적 목록에 넣어 한 화면에서 같이 봐요.</div>
+    empty.innerHTML=`<b>이 대회는 RTRT 공식 트래커로 기록·위치를 봐요.</b><div class="t-sub" style="margin-top:4px;">크루원 모두를 RTRT 한 화면에서 같이 봐요.</div>
       <div class="rtrt-main"><button type="button" class="small-action-inline btn-info-text" id="rtrtAllBtn">📍 크루 위치·기록 보기</button><a class="small-action-inline btn-info-text" href="${allUrl}" target="_blank" rel="noopener">새 창</a></div>
-      <div class="t-sub" style="margin-top:4px;">${ppl.map(p=>esc(p.name)+(p.bib?' #'+esc(p.bib):'')).join(' · ')}${shared?'':' · 추적 목록에 없으면 RTRT 화면에서 이름·배번으로 찾아 ☆을 눌러 주세요'}</div>
+      <div class="t-sub" style="margin-top:4px;">${ppl.map(p=>esc(p.name)+(p.bib?' #'+esc(p.bib):'')).join(' · ')}${withLink.length<ppl.length?` · RTRT 링크가 없는 ${ppl.length-withLink.length}명은 화면에 안 나와요`:''}</div>
       <div id="rtrtFrameBox" hidden></div>
-      ${adm?`<details class="rtrt-adm" ${allSet&&shared?'':'open'}><summary>크루 추적 목록 만들기 (관리자) ${allSet&&shared?'· 공유됨':''}</summary>
-        <ol class="t-sub" style="margin:6px 0 8px 18px; padding:0; line-height:1.7;"><li>아래 각 크루원 칸에 RTRT 링크를 넣어요</li><li><b>이름 버튼</b>으로 그 사람 화면을 열고 RTRT 화면에서 <b>☆(추적)</b>을 눌러요</li><li>세 명 다 넣었으면 <b>크루에 공유</b>를 눌러요 → 크루 모두 한 화면에 세 명이 보여요</li></ol>
+      ${adm?`<details class="rtrt-adm" ${allSet?'':'open'}><summary>크루원 RTRT 링크 (관리자) ${allSet?'· 모두 넣음 · 펼쳐서 고치기':`· ${withLink.length}/${ppl.length}`}</summary>
         <div class="rtrt-ppl">${ppl.map(p=>`<div class="rtrt-p"><div class="rtrt-n"><b>${esc(p.name)}</b>${p.bib?` <span class="t-sub">#${esc(p.bib)}</span>`:''}${pids[p.name]?' ✅':''}</div>
-          ${pids[p.name]?`<button type="button" class="small-action-inline btn-info-text" data-rtgo="${esc(pids[p.name])}">이 사람 화면 열기</button>`:''}
           <div class="rtrt-set"><input placeholder="RTRT 링크 붙여넣기 (…#/dash/R…)" data-rtname="${esc(p.name)}" value="${pids[p.name]?esc(dash(pids[p.name])):''}"></div></div>`).join('')}</div>
-        <button type="button" class="small-action-inline btn-info-text" id="rtrtShare" style="margin-top:8px;">이 기기 추적 목록을 크루에 공유</button>
-        <details style="margin-top:10px;"><summary class="t-sub">점검: RTRT가 보낸 메시지 보기</summary><button type="button" class="small-action-inline btn-info-text" id="rtrtLogCopy" style="margin-top:6px;">복사</button><pre id="rtrtLog" style="white-space:pre-wrap; font-size:11px; max-height:240px; overflow:auto; background:#f6f4ef; padding:8px; border-radius:8px;"></pre></details></details>`:''}`;
+        <div class="t-sub" style="margin-top:6px;">RTRT에서 크루원을 찾아 연 화면의 주소를 붙여 넣으면 크루 모두에게 적용돼요.</div></details>`:''}`;
     const box=$('rtrtFrameBox'), openBox=page=>{ box.hidden=false; rtrtEmbed_(box, EV.id, sh.stash||null, page); $('rtrtAllBtn').classList.add('on'); box.scrollIntoView({behavior:'smooth', block:'start'}); };
-    $('rtrtAllBtn').onclick=()=>{ if(!box.hidden){ box.hidden=true; box.innerHTML=''; RTRT_CUR_=null; $('rtrtAllBtn').classList.remove('on'); return; } openBox('/tracker'); };
-    empty.querySelectorAll('[data-rtgo]').forEach(b=>b.onclick=()=>openBox('/dash/'+b.dataset.rtgo));
-    const logTxt=()=>'stash: '+JSON.stringify(rtrtStash_(EV.id))+'\n'+(window.__rtrtLog||[]).join('\n');
-    const lg=$('rtrtLog'); if(lg){ lg.closest('details').addEventListener('toggle',()=>{ lg.textContent=logTxt(); }); $('rtrtLogCopy').onclick=()=>{ lg.textContent=logTxt(); navigator.clipboard.writeText(logTxt()).then(()=>toast('복사했어요'),()=>toast('복사하지 못했어요')); }; }
-    const shb=$('rtrtShare'); if(shb) shb.onclick=async()=>{
-      const st=rtrtShareable_(EV.id, pids); if(!Object.keys(st).length){ toast('아직 이 기기 추적 목록에 크루원이 없어요. 각 사람 화면에서 ☆을 눌러 주세요'); return; }
-      if(JSON.stringify(st).length>3000){ toast('추적 목록이 너무 커요'); return; }
-      const r=await apiPost('trkSetEvent',{name:state.user, raceId:RACE.id, ev:{provider:EV.provider, id:EV.id, name:EV.name, pids, stash:st}});
-      if(r&&r.ok){ state.trkEv=r.trkEv||state.trkEv; toast('크루 모두 같은 추적 목록을 보게 했어요'); rtrtLinkView(); } else toast('공유하지 못했어요: '+((r&&r.error)||'')); };
+    const ids=withLink.map(p=>pids[p.name]);
+    $('rtrtAllBtn').onclick=()=>{ if(!box.hidden){ box.hidden=true; box.innerHTML=''; RTRT_CUR_=null; $('rtrtAllBtn').classList.remove('on'); return; } openBox(ids.length?'/dash/'+ids.join(','):'/tracker/list'); };
     empty.querySelectorAll('[data-rtname]').forEach(inp=>inp.onchange=async()=>{
       const v=inp.value.trim(), m=v.match(/#\/dash\/([A-Za-z0-9]{4,20})/)||v.match(/^([A-Za-z0-9]{4,20})$/);
       if(v && !m){ toast('RTRT 참가자 화면 주소(…#/dash/R…)를 붙여 넣어 주세요'); return; }
