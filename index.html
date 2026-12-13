@@ -8105,7 +8105,11 @@ function fmtP(spk){ spk=Math.max(120,Math.round(spk)); return `${Math.floor(spk/
 function kmh(spk){ spk=Math.max(120,Math.round(spk)); return (3600/spk).toFixed(1); }
 // 훈련 내용 글 속의 페이스(예: 6:10, 5:30/km) 뒤에 시속을 붙여 보여줌. 이미 만든 계획에도 적용되도록 화면에 그릴 때 붙임
 function withKmh(s){
-  return String(s||'').replace(/(?<![\d:])([1-9]\d?):([0-5]\d)(?![\d:])(\/km)?(?!\s*·?\s*시속)/g, (m,mm,ss)=>{ const sec=+mm*60+(+ss); return sec>=150&&sec<=720 ? `${m} · 시속 ${kmh(sec)}` : m; });
+  const sp=(mm,ss)=>+mm*60+(+ss);
+  return String(s||'')
+    // 범위(5:11~5:51)는 한 번에: "5:11~5:51 · 시속 10.3~11.6"
+    .replace(/(?<![\d:])([1-9]\d?):([0-5]\d)~([1-9]\d?):([0-5]\d)(?![\d:])(\/km)?(?!\s*·?\s*시속)/g, (m,a1,a2,b1,b2)=>{ const x=sp(a1,a2), y=sp(b1,b2); return x>=150&&y<=720 ? `${m} · 시속 ${kmh(Math.max(x,y))}~${kmh(Math.min(x,y))}` : m; })
+    .replace(/(?<![\d:~])([1-9]\d?):([0-5]\d)(?![\d:~])(\/km)?(?!\s*·?\s*시속)/g, (m,mm,ss)=>{ const sec=sp(mm,ss); return sec>=150&&sec<=720 ? `${m} · 시속 ${kmh(sec)}` : m; });
 }
 function evKm(ev){ ev=String(ev||''); const s=ev.toUpperCase(); if(s.includes('FULL')||/풀/.test(ev)) return 42.195; if(s.includes('HALF')||/하프/.test(ev)) return 21.0975; const m=ev.match(/(\d+(\.\d+)?)/); return m?parseFloat(m[1]):0; }
 // 대회 종목: 대회 정보의 종목 + 이 대회 참가자들이 신청한 종목 (같은 거리는 하나로, 긴 거리부터, 3km 미만 제외)
