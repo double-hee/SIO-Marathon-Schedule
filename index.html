@@ -4934,7 +4934,8 @@ function admRender_(){
       ${admBars_(admLess_(D.feat,'feat'),v=>v+'회')}
       <div class="adm-sec">상위 검색어 (${ADM_.year}년)</div>
       ${admBars_(admLess_(D.search,'search'),v=>v+'회')}
-      <div class="adm-note">방문은 앱을 열거나 30분 넘게 쉬었다 다시 열 때 1회로 세요. 기능·검색어는 누가 썼는지 없이 합계만 모아요. 기록은 1년 보관해요.</div>`;
+      <div class="adm-note">방문은 앱을 열거나 30분 넘게 쉬었다 다시 열 때 1회로 세요. 기능·검색어는 합계와 함께 마스터·관리자 몫을 따로 모아 뺄 수 있어요. 기록은 1년 보관해요.</div>
+      ${state.user===MASTER_NAME?`<button type="button" class="btn sm" id="admReset" style="margin-top:12px; color:#b23a2b; border-color:#e8c5bf;">통계 초기화 (접속·기능·검색어)</button>`:''}`;
   }else if(ADM_.view==='ai'){
     const A=D.ai, ms=Object.keys(A.month||{}).sort(), tot=ms.reduce((t,m)=>{ const x=A.month[m]; return [t[0]+x[0],t[1]+x[1],t[2]+x[2],t[3]+x[3],t[4]+x[4]]; },[0,0,0,0,0]);
     const mx=Math.max(1e-9,...ms.map(m=>A.month[m][4]));
@@ -4969,6 +4970,12 @@ function admRender_(){
   const ys=$id_('admYear'); if(ys) ys.onchange=()=>{ ADM_.year=ys.value; ADM_.data=null; admRender_(); admLoad_(); };
   const na=$id_('admNoAdmin'); if(na) na.onchange=()=>{ ADM_.noAdmin=na.checked; admRender_(); };
   const nm=$id_('admNoMaster'); if(nm) nm.onchange=()=>{ ADM_.noMaster=nm.checked; admRender_(); };
+  const rs=$id_('admReset'); if(rs) rs.onclick=async()=>{
+    if(!confirm('접속·기능·검색어 통계를 모두 지우고 지금부터 새로 셀까요?\nAI 사용량은 그대로 두고, 지운 기록은 시트 \'통계_백업\'에 옮겨 둬요.')) return;
+    rs.disabled=true; rs.textContent='초기화하는 중…';
+    const r=await apiPost('statsReset',{name:state.user});
+    if(r&&r.ok){ toast(`통계를 초기화했어요 (${r.moved}줄은 백업 시트로)`); await admLoad_(); }
+    else { rs.disabled=false; rs.textContent='통계 초기화 (접속·기능·검색어)'; toast('초기화하지 못했어요: '+((r&&r.error)||'')); } };
 }
 
 function raceSiteUrl_(r){ const m=String((r&&(r.applyUrl||r.link))||'').match(/https?:\/\/[^\s<>"']+/); return m ? m[0].replace(/[),.]+$/,'') : ''; }
