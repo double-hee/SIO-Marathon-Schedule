@@ -9255,10 +9255,11 @@ window.tpApplyGarmin=async function(runs){
 // ⌚ 훈련 계획 하루 → 가민 워크아웃 (페이스 목표 ±10초)
 function gmSendable_(d){ return !!d && !['rest','none','race'].includes(d.type) && (+d.km||0)>0; }
 function gmWorkout_(d){
-  const z=zones(), spd=p=>[+(1000/(p+10)).toFixed(3), +(1000/Math.max(120,p-10)).toFixed(3)];
+  const z=zones(), spd=p=>Array.isArray(p) ? [+(1000/p[1]).toFixed(3), +(1000/Math.max(120,p[0])).toFixed(3)] : [+(1000/(p+10)).toFixed(3), +(1000/Math.max(120,p-10)).toFixed(3)];   // 조깅·LSD는 앱에 보이는 범위 그대로, 강도 훈련은 목표 ±10초
+  const EZ=[z.easyLo,z.easyHi], LZ=[z.lsdLo,z.lsdHi];
   let order=0; const st=(intensity, meters, pace, desc)=>{ const o={type:'WorkoutStep', stepOrder:++order, intensity, description:String(desc||'').slice(0,500), durationType:meters?'DISTANCE':'OPEN', durationValue:meters?Math.round(meters):null, durationValueType:meters?'METER':null, targetType:pace?'PACE':'OPEN'}; if(pace){ const [lo,hi]=spd(pace); o.targetValueLow=lo; o.targetValueHigh=hi; } return o; };
   const km=+d.km||0, t=String(d.title||''), steps=[]; let m;
-  const PACE={W:z.easy,E:z.easy,L:z.lsd,C:z.easy+15,M:z.mp,T:z.tempo,I:z.interval}, INT={W:'WARMUP',C:'COOLDOWN',I:'INTERVAL',R:'RECOVERY'}, NM={W:'워밍업',E:'조깅',L:'LSD',C:'쿨다운',M:'마라톤 페이스',T:'템포',I:'인터벌',R:'회복'};
+  const PACE={W:EZ,E:EZ,L:LZ,C:[z.easyLo,z.recov],M:z.mp,T:z.tempo,I:z.interval}, INT={W:'WARMUP',C:'COOLDOWN',I:'INTERVAL',R:'RECOVERY'}, NM={W:'워밍업',E:'조깅',L:'LSD',C:'쿨다운',M:'마라톤 페이스',T:'템포',I:'인터벌',R:'회복'};
   const fromSteps=(arr,depth)=>arr.map(x=>{ if(x.rep&&depth<2){ const r={type:'WorkoutRepeatStep', stepOrder:++order, repeatType:'REPEAT_UNTIL_STEPS_CMPLT', repeatValue:x.rep, skipLastRestStep:false, steps:[]}; r.steps=fromSteps(x.steps||[],depth+1); return r.steps.length?r:null; }
     const p=x.p in NM?x.p:'E';
     if(x.sec&&!x.km) return {type:'WorkoutStep', stepOrder:++order, intensity:INT[p]||'ACTIVE', description:NM[p], durationType:'TIME', durationValue:Math.round(x.sec), targetType:p==='R'?'OPEN':'PACE', ...(p==='R'?{}:{targetValueLow:spd(PACE[p])[0], targetValueHigh:spd(PACE[p])[1]})};
@@ -9268,20 +9269,20 @@ function gmWorkout_(d){
   if(steps.length){}
   else if((m=t.match(/인터벌\s*1km\s*×\s*(\d+)/))){
     const n=+m[1], rest=Math.max(0,km-n), wu=Math.max(1,Math.round(rest*0.6*2)/2), cd=Math.max(1,rest-wu);
-    steps.push(st('WARMUP', wu*1000, z.easy, '워밍업 조깅'));
+    steps.push(st('WARMUP', wu*1000, EZ, '워밍업 조깅'));
     const rep={type:'WorkoutRepeatStep', stepOrder:++order, repeatType:'REPEAT_UNTIL_STEPS_CMPLT', repeatValue:n, skipLastRestStep:false, steps:[]};
     rep.steps.push(st('INTERVAL', 1000, z.interval, '1km 빠르게'));
     rep.steps.push({type:'WorkoutStep', stepOrder:++order, intensity:'RECOVERY', description:'90초~2분 천천히', durationType:'TIME', durationValue:90, targetType:'OPEN'});
-    steps.push(rep); steps.push(st('COOLDOWN', cd*1000, z.easy+15, '쿨다운'));
+    steps.push(rep); steps.push(st('COOLDOWN', cd*1000, [z.easyLo,z.recov], '쿨다운'));
   }else if((m=t.match(/(템포런|마라톤 페이스|레이스 페이스 점검)\s*(\d+(\.\d+)?)km/))){
     const main = m[1]==='레이스 페이스 점검' ? Math.max(2,km-3) : +m[2], pace = m[1]==='템포런' ? z.tempo : z.mp;
     const rest=Math.max(0,km-main), wu=Math.max(1,Math.round(rest*0.6*2)/2), cd=Math.max(0,rest-wu);
-    steps.push(st('WARMUP', wu*1000, z.easy, '워밍업 조깅')); steps.push(st('ACTIVE', main*1000, pace, m[1])); if(cd>0) steps.push(st('COOLDOWN', cd*1000, z.easy+15, '쿨다운'));
+    steps.push(st('WARMUP', wu*1000, EZ, '워밍업 조깅')); steps.push(st('ACTIVE', main*1000, pace, m[1])); if(cd>0) steps.push(st('COOLDOWN', cd*1000, [z.easyLo,z.recov], '쿨다운'));
   }else if(d.type==='long' && /^롱런/.test(t)){
     const bu=Math.min(10,Math.round(km*.3));
-    steps.push(st('ACTIVE', (km-bu)*1000, z.easy, '편하게')); if(bu>0) steps.push(st('ACTIVE', bu*1000, z.mp+8, '후반 빌드업'));
+    steps.push(st('ACTIVE', (km-bu)*1000, LZ, '편하게')); if(bu>0) steps.push(st('ACTIVE', bu*1000, z.mp+8, '후반 빌드업'));
   }else{
-    steps.push(st('ACTIVE', km*1000, /셰이크아웃/.test(t)?z.easy+10:z.easy, d.desc||'편한 속도'));
+    steps.push(st('ACTIVE', km*1000, EZ, d.desc||'편한 속도'));
   }
   // Training API V2 2.0: 한 종목 워크아웃(단계 100개까지), 페이스 목표는 PACE(m/s) 범위
   return { workoutName:('SIO '+t).slice(0,60), description:String(d.desc||'').slice(0,1000), sport:'RUNNING', workoutProvider:'SIO', workoutSourceId:'SIO', isSessionTransitionEnabled:false,
