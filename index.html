@@ -1384,8 +1384,8 @@
         <div class="time3" id="goalIn"><input class="in" type="number" id="gH" min="0" max="9" aria-label="시"><span>:</span><input class="in" type="number" id="gM" min="0" max="59" aria-label="분"><span>:</span><input class="in" type="number" id="gS" min="0" max="59" aria-label="초"></div>
       </div>
       <div class="card">
-        <div class="card-h"><h3>훈련 페이스</h3><button class="btn sm" type="button" id="paceReset">제안으로 되돌리기</button></div>
-        <p class="sub" style="margin:0 0 10px">제안값에서 5초씩 바꿀 수 있어요. 바꾸면 주간 계획 글과 워치로 보내는 목표(±10초)가 같이 바뀌어요.</p>
+        <div class="card-h"><h3>훈련 페이스</h3><button class="btn sm" type="button" id="paceReset">추천으로 되돌리기</button></div>
+        <p class="sub" style="margin:0 0 10px">추천값에서 5초씩 바꾸거나 숫자를 눌러 직접 넣을 수 있어요. 바꾸면 주간 계획 글과 워치로 보내는 목표(±10초)가 같이 바뀌어요.</p>
         <div class="pace-adj" id="paceAdj"></div>
       </div>
       <div class="card">
@@ -8376,7 +8376,7 @@ function renderPaceAdj_(){
   $('paceAdj').innerHTML=rows.map(([k,l,h])=>{ const v=z[k], sg=k==='mp'?null:z.sug[k], ch=sg!=null&&Math.round(v)!==Math.round(sg);
     return `<div class="pa-row"><div class="pa-l"><b>${l}</b><span>${h}</span></div>
       ${k==='mp'?'':`<button type="button" class="pa-b" data-pk="${k}" data-d="-5" aria-label="${l} 5초 빠르게">−5초</button>`}
-      <div class="pa-v${ch?' ch':''}">${k==='mp'?`<b>${fmtP(v)}</b>`:`<button type="button" class="pa-num" data-pe="${k}" aria-label="${l} 페이스 직접 입력">${fmtP(v)}</button>`}<span>시속 ${kmh(v)}${ch?` · 제안 ${fmtP(sg)}`:''}</span></div>
+      <div class="pa-v${ch?' ch':''}">${k==='mp'?`<b>${fmtP(v)}</b>`:`<button type="button" class="pa-num" data-pe="${k}" aria-label="${l} 페이스 직접 입력">${fmtP(v)}</button>`}<span>시속 ${kmh(v)}${ch?` · 추천 ${fmtP(sg)}`:''}</span></div>
       ${k==='mp'?'':`<button type="button" class="pa-b" data-pk="${k}" data-d="5" aria-label="${l} 5초 느리게">+5초</button>`}</div>`; }).join('')
     + `<div class="sub" style="margin-top:6px">회복 조깅은 ${fmtP(z.recov)}보다 천천히 (조깅 페이스에 맞춰 자동)</div>`;
 }
@@ -8394,7 +8394,7 @@ $('paceAdj').addEventListener('click',e=>{ const b=e.target.closest('[data-pe]')
     renderPaceAdj_(); };
   inp.addEventListener('keydown',ev=>{ if(ev.key==='Enter') fin(true); else if(ev.key==='Escape') fin(false); });
   inp.addEventListener('blur',()=>fin(true)); });
-$('paceReset').onclick=()=>{ if(!P) return; delete P.pace; save(); renderPaceAdj_(); toast('페이스를 제안값으로 되돌렸어요'); };
+$('paceReset').onclick=()=>{ if(!P) return; delete P.pace; save(); renderPaceAdj_(); toast('페이스를 추천값으로 되돌렸어요'); };
 // 대회 당일 준비: 주간 계획 맨 아래. 대회 전주부터는 펼쳐 둠
 let raceDayAuto=null;
 function raceDayOpen_(){ const el=$('raceDay'); if(!el) return; const near=curWeekIdx()>=P.weeks.length-2; if(raceDayAuto!==near){ el.open=near; raceDayAuto=near; } }
