@@ -289,6 +289,8 @@
   .pace-adj{display:grid; gap:8px;} .pa-row{display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:12px; background:#f6f4ef;}
   .pa-l{flex:1; min-width:0; display:flex; flex-direction:column;} .pa-l span{font-size:12px; color:#8a8378;}
   .pa-v{min-width:92px; text-align:center; display:flex; flex-direction:column;} .pa-v b{font-family:'Roboto Mono',monospace; font-size:18px;} .pa-v span{font-size:11.5px; color:#8a8378;} .pa-v.ch b{color:#d9472b;}
+  .pa-num{border:0; background:none; padding:0; font-family:'Roboto Mono',monospace; font-size:18px; font-weight:700; color:inherit; text-decoration:underline dotted; text-underline-offset:3px; cursor:pointer;} .pa-v.ch .pa-num{color:#d9472b;}
+  .pa-in{width:84px; margin:0 auto; height:32px; box-sizing:border-box; text-align:center; border:1.5px solid #1d2a44; border-radius:8px; font-family:'Roboto Mono',monospace; font-size:17px;}
   .pa-b{flex:0 0 auto; height:36px; padding:0 10px; border-radius:10px; border:1px solid #d9d3c8; background:#fff; font:inherit; font-size:13px; font-weight:700; cursor:pointer;}
   .push-lost[hidden]{display:none;}   /* display:flex가 hidden을 덮지 않게 */
   .push-lost{display:flex; align-items:center; gap:8px; margin:8px 12px 0; padding:9px 10px 9px 12px; border-radius:12px; background:#FFF1E0; color:#6b3a00; font-size:13.5px; line-height:1.45;}
@@ -8374,12 +8376,24 @@ function renderPaceAdj_(){
   $('paceAdj').innerHTML=rows.map(([k,l,h])=>{ const v=z[k], sg=k==='mp'?null:z.sug[k], ch=sg!=null&&Math.round(v)!==Math.round(sg);
     return `<div class="pa-row"><div class="pa-l"><b>${l}</b><span>${h}</span></div>
       ${k==='mp'?'':`<button type="button" class="pa-b" data-pk="${k}" data-d="-5" aria-label="${l} 5초 빠르게">−5초</button>`}
-      <div class="pa-v${ch?' ch':''}"><b>${fmtP(v)}</b><span>시속 ${kmh(v)}${ch?` · 제안 ${fmtP(sg)}`:''}</span></div>
+      <div class="pa-v${ch?' ch':''}">${k==='mp'?`<b>${fmtP(v)}</b>`:`<button type="button" class="pa-num" data-pe="${k}" aria-label="${l} 페이스 직접 입력">${fmtP(v)}</button>`}<span>시속 ${kmh(v)}${ch?` · 제안 ${fmtP(sg)}`:''}</span></div>
       ${k==='mp'?'':`<button type="button" class="pa-b" data-pk="${k}" data-d="5" aria-label="${l} 5초 느리게">+5초</button>`}</div>`; }).join('')
     + `<div class="sub" style="margin-top:6px">회복 조깅은 ${fmtP(z.recov)}보다 천천히 (조깅 페이스에 맞춰 자동)</div>`;
 }
 $('paceAdj').addEventListener('click',e=>{ const b=e.target.closest('[data-pk]'); if(!b||!P) return; const k=b.dataset.pk, z=zones();
   const v=Math.max(150, Math.min(720, Math.round(z[k])+Number(b.dataset.d))); P.pace={...(P.pace||{}), [k]:v}; if(Math.round(z.sug[k])===v) delete P.pace[k]; save(); renderPaceAdj_(); });
+// 숫자를 누르면 직접 입력 (5:31, 531, 5.31 모두 됨)
+$('paceAdj').addEventListener('click',e=>{ const b=e.target.closest('[data-pe]'); if(!b||!P) return; const k=b.dataset.pe;
+  const inp=document.createElement('input'); inp.className='pa-in'; inp.inputMode='decimal'; inp.value=b.textContent; inp.setAttribute('aria-label','페이스 (분:초)');
+  b.replaceWith(inp); inp.focus(); inp.select();
+  let done=false; const fin=ok=>{ if(done) return; done=true;
+    if(ok){ const t=inp.value.trim(), m=t.match(/^(\d{1,2})\s*[:.\s]\s*(\d{1,2})$/)||t.replace(/\D/g,'').match(/^(\d{1,2})(\d{2})$/);
+      const sec=m?(+m[1])*60+(+m[2]):NaN;
+      if(m && +m[2]<60 && sec>=150 && sec<=720){ const sg=Math.round(zones().sug[k]); P.pace={...(P.pace||{}), [k]:sec}; if(sg===sec) delete P.pace[k]; save(); }
+      else if(t) toast('2:30~12:00 사이로 넣어 주세요 (예: 5:31)'); }
+    renderPaceAdj_(); };
+  inp.addEventListener('keydown',ev=>{ if(ev.key==='Enter') fin(true); else if(ev.key==='Escape') fin(false); });
+  inp.addEventListener('blur',()=>fin(true)); });
 $('paceReset').onclick=()=>{ if(!P) return; delete P.pace; save(); renderPaceAdj_(); toast('페이스를 제안값으로 되돌렸어요'); };
 // 대회 당일 준비: 주간 계획 맨 아래. 대회 전주부터는 펼쳐 둠
 let raceDayAuto=null;
