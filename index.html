@@ -2488,6 +2488,7 @@ async function loadAll(background){
     state.garminClient = data.garminClient || '';
     state.suggestLatest = data.suggestLatest || '';
     state.trkEv = data.trkEv || {};
+    state.rtrtReady = !!data.rtrtReady;
     // 방금 가민을 연결/해제했는데 그 전에 출발한 불러오기 응답이 늦게 오면 옛 상태로 덮이지 않게
     try{ const g=JSON.parse(localStorage.getItem('sio-garmin-linkstate')||'null');
       if(g && g.user===state.user && Date.now()-g.at<10*60000){ const has=state.garmin.includes(g.user);
@@ -7146,6 +7147,7 @@ if('serviceWorker' in navigator){
   const setSub = () => { $('trkSub').textContent = SUBBASE+' · 참가자 '+(RUNNERS.length+MISSING.filter(m=>m.state!=='found').length)+'명'; };
   const evKey = id => 'sio-trk-ev-'+id;
   const PROV = () => PROVIDERS[EV&&EV.provider] || PROVIDERS.myresult;
+  const LINKONLY = () => !!EV && (EV.provider==='sportstats' || (EV.provider==='rtrt' && !state.rtrtReady));   // RTRT는 공식 API 키가 서버에 있을 때만 앱 안 조회
   let LASTIDLE=0;
   const raceOver = () => tzNow_(TZ).date > RACE_DAY;
 
@@ -7353,7 +7355,7 @@ if('serviceWorker' in navigator){
     $('trkMsg').textContent=''; $('trkRaw').textContent='SportStats는 링크로만 연결돼요.'; setSub();
   }
   function updateView(){
-    if(EV && (EV.provider==='sportstats'||EV.provider==='rtrt')) return linkOnlyView();
+    if(LINKONLY()) return linkOnlyView();
     ['trkRefreshBtn','trkEditBtn'].forEach(id=>{ $(id).style.display=''; });
     const none=!RUNNERS.length, loaded=RUNNERS.some(r=>r.loaded);
     const empty=$('trkEmpty');
@@ -7594,7 +7596,7 @@ if('serviceWorker' in navigator){
     const m=Math.max(0,Math.round((Date.now()-Math.min(...ts))/60000)); return `저장해 둔 ${m<1?'방금 전':m+'분 전'} 기록이에요.`; };
   // ----- 기록 새로고침: 업체별 주기. 완주했거나 대회가 끝난 사람은 다시 묻지 않음 -----
   async function refresh(){
-    if(!EV || EV.provider==='sportstats' || EV.provider==='rtrt') return;
+    if(!EV || LINKONLY()) return;
     { const now=tzNow_(TZ), tm=String(RACE&&RACE.time||'').match(/^(\d{1,2}):(\d{2})/), stSec=tm?(+tm[1])*3600+(+tm[2])*60:null;
       // 현지 날짜·시각으로 아직 대회 전이면 가져오지 않음 (대회 시간이 있으면 그 시각부터, 없으면 대회 날부터)
       if(now.date < RACE_DAY || (now.date===RACE_DAY && stSec!=null && now.sec < stSec)){
@@ -7633,7 +7635,7 @@ if('serviceWorker' in navigator){
   const sameT = (x,y) => !!x && !!y && timeStrToSeconds_(String(x))===timeStrToSeconds_(String(y));
   function showAutoNote(){ const el=$('trkAutoNote'), t=Object.values(AUTONOTE).filter(Boolean); el.hidden=!t.length; el.textContent=t.join(' · '); }
   async function autoSaveResult_(){
-    if(!RACE||!state.user||!EV||EV.provider==='sportstats'||EV.provider==='rtrt') return;
+    if(!RACE||!state.user||!EV||LINKONLY()) return;
     for(const r of RUNNERS){
       if(r.name!==state.user || !r.entryId) continue;
       const entry=state.entries.find(e=>e.id===r.entryId); if(!entry || isTmpEntry_(entry) || !ranByMe_(entry)) continue;
@@ -7856,7 +7858,7 @@ if('serviceWorker' in navigator){
         return;
       }
     }
-    if(EV.provider==='sportstats'||EV.provider==='rtrt'){ renderSrcNote(); updateView(); return; }   // 링크로만 연결: 조회·타이머 없음
+    if(LINKONLY()){ renderSrcNote(); updateView(); return; }   // 링크로만 연결: 조회·타이머 없음
     RUNNERS.forEach(restoreRec);
     adoptSaved();   // 이름으로 찾아 둔 사람도 바로 붙여서 저장된 기록을 즉시 보여줌 (검색은 나중에 확인만)
     const cn=cachedNote(); if(cn){ const ts=RUNNERS.filter(r=>r.cached).map(r=>r.cached); UPDATED=clock(tzNow_(TZ).sec-Math.round((Date.now()-Math.max(...ts))/1000)+86400); $('trkMsg').textContent=cn+' 새로 가져오는 중…'; }
@@ -7881,7 +7883,7 @@ if('serviceWorker' in navigator){
     startRace(b.dataset.race, true); const md=$('trackOverlay').querySelector('.modal'); if(md) md.scrollTop=0; });
   function renderSrcNote(){
     if(EV && EV.provider==='sportstats'){ $('trkSrcNote').textContent=`기록 대회: ${EV.name||EV.query||''} · SportStats — 링크로 연결돼요 (기록은 SportStats 사이트에서 확인).`; return; }
-    if(EV && EV.provider==='rtrt'){ $('trkSrcNote').innerHTML=`기록 대회: ${esc(EV.name||EV.query||'')} · RTRT ${esc(EV.id)}${EV.shared?' (관리자가 정함)':''} — <a href="${RTRT_URL(EV.id)}" target="_blank" rel="noopener">RTRT 공식 트래커</a>로 연결돼요.`; return; }
+    if(EV && EV.provider==='rtrt'){ $('trkSrcNote').innerHTML=`기록 대회: ${esc(EV.name||EV.query||'')} · RTRT ${esc(EV.id)}${EV.shared?' (관리자가 정함)':''} — `+(LINKONLY()?`<a href="${RTRT_URL(EV.id)}" target="_blank" rel="noopener">RTRT 공식 트래커</a>로 연결돼요.`:`RTRT 공식 API로 ${PROV().poll}초마다 가져와요 (출발 전엔 30초). <a href="${RTRT_URL(EV.id)}" target="_blank" rel="noopener">공식 트래커</a>`); return; }
     $('trkSrcNote').textContent = EV ? `기록 대회: ${EV.name||EV.query||''} · ${PROV().label} ${EV.id}번 — ${PROV().poll}초마다 가져와요${EV.provider!=='myresult'?' (Apps Script 경유)':''}.` : '';
   }
 
