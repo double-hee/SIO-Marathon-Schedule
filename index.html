@@ -4910,18 +4910,22 @@ function admRender_(){
   }else if(!D){ b.innerHTML=back+'<div class="adm-empty">불러오는 중…</div>'; }
   else if(!D.ok){ b.innerHTML=back+`<div class="adm-empty">${escapeHtml(D.error)}</div>`; }
   else if(ADM_.view==='stats'){
-    const admins=new Set(D.admins||[]), skip=n=>(ADM_.noMaster&&n===MASTER_NAME)||(ADM_.noAdmin&&n!==MASTER_NAME&&admins.has(n));   // 마스터·관리자 따로 빼기
+    // 마스터·관리자 신분일 때 방문(visitM/visitA)만 뺌 → 지금 역할이 아니라 그때 역할 기준
+    const VM=(ADM_.noMaster&&D.visitM)||{}, VA=(ADM_.noAdmin&&D.visitA)||{}, less=(v,n,src)=>v-((VM[src]||{})[n]||0)-((VA[src]||{})[n]||0);
+    const VD={}; Object.entries((D.visit&&D.visit.daily)||{}).forEach(([d,o])=>{ const x={}; Object.entries(o).forEach(([n,v])=>{ const r=v-(((VM.daily||{})[d]||{})[n]||0)-(((VA.daily||{})[d]||{})[n]||0); if(r>0) x[n]=r; }); VD[d]=x; });
+    const VB={}; Object.entries((D.visit&&D.visit.byName)||{}).forEach(([n,v])=>{ const r=less(v,n,'byName'); if(r>0) VB[n]=r; });
+    const skip=()=>false;
     const days=[]; for(let i=29;i>=0;i--){ const d=new Date(Date.now()-i*864e5+9*3600e3).toISOString().slice(0,10); days.push(d); }
-    const uniq=d=>Object.keys((D.visit.daily||{})[d]||{}).filter(n=>!skip(n)).length;
-    const sess=d=>Object.entries((D.visit.daily||{})[d]||{}).filter(([n])=>!skip(n)).reduce((t,[,v])=>t+v,0);
+    const uniq=d=>Object.keys(VD[d]||{}).filter(n=>!skip(n)).length;
+    const sess=d=>Object.entries(VD[d]||{}).filter(([n])=>!skip(n)).reduce((t,[,v])=>t+v,0);
     const mxU=Math.max(1,...days.map(uniq));
-    const rank=Object.entries(D.visit.byName||{}).filter(([n])=>!skip(n)).sort((a,b)=>b[1]-a[1]);
+    const rank=Object.entries(VB).sort((a,b)=>b[1]-a[1]);
     const total=rank.reduce((t,r)=>t+r[1],0);
     b.innerHTML=`${back}<h2>통계 분석</h2>
       <div class="adm-row">${yearSel()}<label class="adm-tog"><input type="checkbox" id="admNoMaster" ${ADM_.noMaster?'checked':''}> 마스터 빼기</label><label class="adm-tog"><input type="checkbox" id="admNoAdmin" ${ADM_.noAdmin?'checked':''}> 관리자 빼기</label></div>
       <div class="adm-tiles">
         <div class="adm-tile"><div class="k">오늘 방문자</div><div class="v">${uniq(D.today)}명</div><div class="s">방문 ${sess(D.today)}회</div></div>
-        <div class="adm-tile"><div class="k">최근 30일 방문자</div><div class="v">${new Set(days.flatMap(d=>Object.keys((D.visit.daily||{})[d]||{}).filter(n=>!skip(n)))).size}명</div><div class="s">방문 ${days.reduce((t,d)=>t+sess(d),0)}회</div></div>
+        <div class="adm-tile"><div class="k">최근 30일 방문자</div><div class="v">${new Set(days.flatMap(d=>Object.keys(VD[d]||{}).filter(n=>!skip(n)))).size}명</div><div class="s">방문 ${days.reduce((t,d)=>t+sess(d),0)}회</div></div>
         <div class="adm-tile"><div class="k">${ADM_.year}년 총 방문</div><div class="v">${total.toLocaleString()}회</div><div class="s">${rank.length}명</div></div>
         <div class="adm-tile"><div class="k">가민 연동</div><div class="v">${D.garmin.linked}명</div><div class="s">회원 ${D.garmin.members}명 중 ${D.garmin.members?Math.round(D.garmin.linked/D.garmin.members*100):0}%</div></div>
       </div>
