@@ -297,6 +297,9 @@
   .push-lost span{flex:1;} .pl-why{display:block; font-size:11.5px; color:#8a6a40; margin-top:2px;} .push-lost b{color:#b23a2b;}
   .push-lost .go{flex:0 0 auto; white-space:nowrap; height:32px; padding:0 12px; border-radius:8px; border:0; background:#d9472b; color:#fff; font:inherit; font-weight:700; font-size:13px; cursor:pointer;}
   .push-lost .x{flex:0 0 auto; border:0; background:none; color:#8a6a40; font-size:15px; padding:4px; cursor:pointer;}
+  .ai-pdays{margin-top:4px;} .ai-pd{border:1px solid #eee7dc; border-radius:10px; margin-top:6px; overflow:hidden;} .ai-pd summary{padding:9px 12px; font-weight:700; font-size:13px; cursor:pointer; background:#faf8f4;}
+  .ai-pday{padding:9px 12px; border-top:1px solid #f2efe9;} .ai-pday .h{display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:13px;} .ai-pday .h .t{font-weight:700;} .ai-pday .h .k{margin-left:auto; font-family:var(--f-mono); font-size:12px; color:var(--sub);}
+  .ai-pday .d{font-size:12.5px; line-height:1.55; color:#4a453e; white-space:pre-line; margin-top:4px; overflow-wrap:anywhere;} .ai-pday .st{font-size:11.5px; color:var(--sub); margin-top:4px;} .ai-pday.rest .h .t{color:var(--faint);}
   .ai-plan-tb{overflow-x:auto;} .ai-plan-tb table{width:100%; border-collapse:collapse; font-size:13px;} .ai-plan-tb th,.ai-plan-tb td{padding:5px 6px; border-bottom:1px solid #eee7dc; text-align:left; white-space:nowrap;} .ai-plan-tb th{font-size:12px; color:#7a7368;}
   .ai-undo{display:flex; align-items:center; gap:8px; justify-content:space-between; margin-top:8px; padding:8px 10px; border-radius:10px; background:#f6f4ef;}
   .hrz summary{cursor:pointer; font-size:14px;} .hrz-in{display:grid; grid-template-columns:repeat(4,1fr); gap:6px;}
@@ -8784,11 +8787,12 @@ function aiPlanSpec_(){
 - 주당 훈련 횟수와 주간 거리는 지금 계획에 얽매이지 말고 목표 달성에 필요한 만큼 정해 (주 7회, 주간 거리 대폭 증가도 가능). 단 주간 거리 증가는 한 주에 10~15% 안팎, 3~4주마다 회복 주, 대회 전 2~3주 테이퍼링을 지켜.
 - 페이스 기준(목표 ${fmtT(P.goalSec)}): 조깅 ${fmtP(z.easy)}, LSD ${fmtP(z.lsd)}, 회복 조깅 ${fmtP(z.recov)} 이상, 마라톤 페이스 ${fmtP(z.mp)}, 템포 ${fmtP(z.tempo)}, 인터벌 ${fmtP(z.interval)} /km. 최근 실제 기록이 이 기준과 다르면 맞춰 조정해.
 - type은 easy(조깅·회복), long(롱런), point(인터벌·템포·마라톤 페이스 등 강도 훈련), rest(휴식) 중 하나. km는 그날 총거리(휴식 0).
-- title은 12자 안팎 (예: "조깅 10km", "롱런 30km", "인터벌 1km × 6", "템포런 8km", "마라톤 페이스 16km"), desc는 페이스가 들어간 한 문장.
+- title은 12자 안팎 (예: "조깅 10km", "롱런 30km", "인터벌 1km × 6", "템포런 8km", "마라톤 페이스 16km").
+- desc는 그날 훈련을 그대로 따라 할 수 있게 날짜마다 자세히, 줄바꿈(\\n)으로 나눠 3~5줄: ① 목적 ② 워밍업(거리·페이스) ③ 본 훈련(거리·반복 횟수·페이스·회복 방법과 시간) ④ 쿨다운 ⑤ 목표 심박 구간·컨디션 체크·보강 운동(코어·드릴·스트라이드 등). 조깅도 페이스·심박 구간과 스트라이드 여부를 적고, 휴식 날은 회복 방법(스트레칭·폼롤러·가벼운 걷기 등)을 적어. 날마다 복사하듯 같은 문장을 쓰지 말고 그 주 흐름에 맞게 써.
 - point와 long은 steps로 단계를 적어 (워치로 보낼 때 씀): {"km":거리,"p":"W|E|L|M|T|I|C"} 또는 {"sec":초,"p":"R"} 또는 {"rep":반복 횟수,"steps":[...]}. W 워밍업, E 조깅, L LSD, M 마라톤 페이스, T 템포, I 인터벌, R 회복(걷기·천천히), C 쿨다운. easy와 rest는 steps 생략.
 - phases에는 각 주 월요일(${mons.join(', ')})마다 단계 이름(구축기, 최고 훈련량, 회복 주, 테이퍼링, 대회 주 중 하나)을 적어.`;
 }
-const AI_PLAN_SCHEMA_=`"phases":{"월요일 날짜":"단계"},"plan":[{"date":"YYYY-MM-DD","type":"easy|long|point|rest","title":"제목","km":숫자,"desc":"한 문장","steps":[...]}]`;
+const AI_PLAN_SCHEMA_=`"phases":{"월요일 날짜":"단계"},"plan":[{"date":"YYYY-MM-DD","type":"easy|long|point|rest","title":"제목","km":숫자,"desc":"목적\\n워밍업\\n본 훈련\\n쿨다운\\n심박·보강","steps":[...]}]`;
 function aiAsk_(mode, since, wkTxt, hasG){
   const today=ymd(TODAY);
   const per=`분석 기간은 ${wkTxt} (${since} ~ ${today})이야.`;
@@ -8923,7 +8927,7 @@ function aiPlanClean_(r){
   const stepOk=st=>Array.isArray(st)? st.slice(0,30).map(x=>x&&typeof x==='object'?(x.rep?{rep:Math.min(30,Math.max(1,+x.rep|0)),steps:stepOk(x.steps)||[]}:{km:x.km!=null?Math.min(45,Math.max(0,+x.km||0)):undefined, sec:x.sec!=null?Math.min(3600,Math.max(0,+x.sec||0)):undefined, p:String(x.p||'E').toUpperCase().slice(0,1)}):null).filter(Boolean):null;
   const days=r.plan.map(d=>{ if(!d||!ok.has(String(d.date))||seen[d.date]) return null; seen[d.date]=1;
     const type=['easy','long','point','rest'].includes(d.type)?d.type:'easy', km=type==='rest'?0:Math.min(maxDay,Math.max(0,Math.round((+d.km||0)*2)/2));
-    return {date:String(d.date), type, km, title:String(d.title||(type==='rest'?'휴식':`조깅 ${km}km`)).slice(0,30), desc:String(d.desc||'').slice(0,160), steps:type==='point'||type==='long'?stepOk(d.steps):null};
+    return {date:String(d.date), type, km, title:String(d.title||(type==='rest'?'휴식':`조깅 ${km}km`)).slice(0,30), desc:String(d.desc||'').replace(/\\n/g,'\n').slice(0,600), steps:type==='point'||type==='long'?stepOk(d.steps):null};
   }).filter(Boolean);
   if(days.length < ok.size*0.6) return null;   // 너무 많이 빠졌으면 쓰지 않음
   return {days, phases:r.phases&&typeof r.phases==='object'?r.phases:{}, missing:ok.size-days.length};
@@ -8934,9 +8938,20 @@ function aiPlanPreview_(c){
     const km=nd.reduce((a,d)=>a+(+d.km||0),0), oldKm=w.days.reduce((a,d)=>a+(+d.km||0),0), n=nd.filter(d=>d.type!=='rest'&&d.type!=='none'&&(+d.km||0)>0).length;
     const lg=Math.max(0,...nd.filter(d=>d.type==='long').map(d=>+d.km||0));
     return `<tr><td>${w.mon.slice(5).replace('-','/')}~</td><td>${esc(c.phases[w.mon]||w.phase)}</td><td><b>${Math.round(km)}</b>km <span class="hint">(${Math.round(oldKm)})</span></td><td>${n}회</td><td>${lg?lg+'km':'-'}</td></tr>`; }).join('');
+  // 날짜별 상세: 주마다 접어 두고 첫 주만 펼침
+  const TN={easy:'조깅',long:'롱런',point:'포인트',rest:'휴식'}; let first=true;
+  const daysHtml=P.weeks.map(w=>{ const ds=w.days.map(d=>by[d.date]).filter(Boolean); if(!ds.length) return '';
+    const o=first; first=false;
+    return `<details class="ai-pd"${o?' open':''}><summary>${w.mon.slice(5).replace('-','/')}~ ${esc(c.phases[w.mon]||w.phase||'')} · ${Math.round(ds.reduce((a,d)=>a+(+d.km||0),0))}km</summary>${ds.map(d=>{ const dt=new Date(d.date);
+      return `<div class="ai-pday ${d.type}"><div class="h"><b>${mdd(dt)} (${DOW[dow0(dt)]})</b><span class="tag ${d.type}">${TN[d.type]}</span><span class="t">${esc(d.title)}</span>${d.km?`<span class="k">${d.km}km</span>`:''}</div>${d.desc?`<div class="d">${esc(withKmh(paceTok_(d.desc)))}</div>`:''}${d.steps&&d.steps.length?`<div class="st">⌚ ${esc(aiStepsTxt_(d.steps))}</div>`:''}</div>`; }).join('')}</details>`; }).join('');
   return `<h4>AI가 짠 남은 일정</h4><div class="ai-plan-tb"><table><thead><tr><th>주</th><th>단계</th><th>주간 거리 (지금)</th><th>횟수</th><th>롱런</th></tr></thead><tbody>${rows}</tbody></table></div>
-    ${c.missing?`<div class="hint">빠진 ${c.missing}일은 지금 계획 그대로 둬요</div>`:''}`;
+    ${c.missing?`<div class="hint">빠진 ${c.missing}일은 지금 계획 그대로 둬요</div>`:''}
+    <h4 style="margin-top:12px">날짜별 훈련</h4><div class="ai-pdays">${daysHtml}</div>`;
 }
+// 워치 단계 → 한 줄 글 (W 2km → 6×[I 1km · R 90초] → C 2km)
+function aiStepsTxt_(st){ const P_={W:'워밍업',E:'조깅',L:'LSD',M:'MP',T:'템포',I:'인터벌',R:'회복',C:'쿨다운'};
+  const one=x=>x.rep?`${x.rep}×[${(x.steps||[]).map(one).join(' · ')}]`:`${P_[x.p]||x.p} ${x.km!=null&&x.km!==undefined?x.km+'km':x.sec?(x.sec>=60&&x.sec%60===0?x.sec/60+'분':x.sec+'초'):''}`.trim();
+  return st.map(one).join(' → '); }
 function aiPlanApply_(c, from){
   const by={}; c.days.forEach(d=>by[d.date]=d);
   P.weeksPrev={at:new Date().toISOString(), weeks:JSON.parse(JSON.stringify(P.weeks))};
