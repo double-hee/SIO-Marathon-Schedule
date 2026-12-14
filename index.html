@@ -297,7 +297,7 @@
   .push-lost span{flex:1;} .pl-why{display:block; font-size:11.5px; color:#8a6a40; margin-top:2px;} .push-lost b{color:#b23a2b;}
   .push-lost .go{flex:0 0 auto; white-space:nowrap; height:32px; padding:0 12px; border-radius:8px; border:0; background:#d9472b; color:#fff; font:inherit; font-weight:700; font-size:13px; cursor:pointer;}
   .push-lost .x{flex:0 0 auto; border:0; background:none; color:#8a6a40; font-size:15px; padding:4px; cursor:pointer;}
-  .ai-pdays{margin-top:4px;} .ai-based{font-size:12.5px; background:#EEF4FB; color:#2B5C8F; border-radius:8px; padding:7px 10px; margin:6px 0;} .chg-b{font-size:10.5px; font-weight:700; color:#fff; background:#1E6FD9; border-radius:5px; padding:1px 5px;} .ai-pday.chg{background:#F5F9FF;} .ai-pday .why{font-size:12px; color:#2B5C8F; margin-top:3px;} .ai-pd{border:1px solid #eee7dc; border-radius:10px; margin-top:6px; overflow:hidden;} .ai-pd summary{padding:9px 12px; font-weight:700; font-size:13px; cursor:pointer; background:#faf8f4;}
+  .ai-when{font-size:12px; font-weight:600; color:var(--sub); font-family:var(--f-mono); white-space:nowrap;} .ai-pdays{margin-top:4px;} .ai-based{font-size:12.5px; background:#EEF4FB; color:#2B5C8F; border-radius:8px; padding:7px 10px; margin:6px 0;} .chg-b{font-size:10.5px; font-weight:700; color:#fff; background:#1E6FD9; border-radius:5px; padding:1px 5px;} .ai-pday.chg{background:#F5F9FF;} .ai-pday .why{font-size:12px; color:#2B5C8F; margin-top:3px;} .ai-pd{border:1px solid #eee7dc; border-radius:10px; margin-top:6px; overflow:hidden;} .ai-pd summary{padding:9px 12px; font-weight:700; font-size:13px; cursor:pointer; background:#faf8f4;}
   .ai-pday{padding:9px 12px; border-top:1px solid #f2efe9;} .ai-pday .h{display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:13px;} .ai-pday .h .t{font-weight:700;} .ai-pday .h .k{margin-left:auto; font-family:var(--f-mono); font-size:12px; color:var(--sub);}
   .ai-pday .d{font-size:12.5px; line-height:1.55; color:#4a453e; white-space:pre-line; margin-top:4px; overflow-wrap:anywhere;} .ai-pday .st{font-size:11.5px; color:var(--sub); margin-top:4px;} .ai-pday.rest .h .t{color:var(--faint);}
   .ai-plan-tb{overflow-x:auto;} .ai-plan-tb table{width:100%; border-collapse:collapse; font-size:13px;} .ai-plan-tb th,.ai-plan-tb td{padding:5px 6px; border-bottom:1px solid #eee7dc; text-align:left; white-space:nowrap;} .ai-plan-tb th{font-size:12px; color:#7a7368;}
@@ -1364,7 +1364,7 @@
     <button class="btn pri block" type="button" id="makeBtn" style="height:48px; font-size:15px">훈련 계획 만들기</button>
     <button class="info-link" type="button" data-guide="goal"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.2v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="4.9" r=".95" fill="currentColor"/></svg>계획은 어떻게 계산하나요?</button>
       <div class="card" id="freeExecCard" hidden>
-      <div class="card-h"><h3>⌚ 목표 없이 실시 분석</h3></div>
+      <div class="card-h"><h3>⌚ 목표 없이 실시 분석</h3><span class="ai-when" id="aiWhen-fea"></span></div>
       <p class="sub" style="margin:0 0 10px">대회 목표를 정하지 않아도 가민 러닝 기록만으로 지금 상태와 부상·과훈련 위험, 다음 훈련 조언을 받아요.</p>
       <div class="per-chips" id="feaPer" style="margin-bottom:10px"></div>
       <button class="btn block pri" type="button" id="feaGo">실시 분석 받기</button>
@@ -1445,21 +1445,21 @@
         <div class="ai-quota" id="aiQuota"></div>
       </div>
       <div class="card ai-k" data-kind="total">
-        <div class="card-h"><h3>종합 분석</h3></div>
+        <div class="card-h"><h3>종합 분석</h3><span class="ai-when" id="aiWhen-total"></span></div>
         <p class="sub">목표·계획·실시 현황을 모두 아울러 지금 상태와 해야 할 일을 정리해요.</p>
         <button class="btn dark block ai-go" type="button" data-ai="total">종합 분석 받기</button>
         <button class="btn block ai-ex" type="button" data-ai="total" style="margin-top:8px">내 AI로 내보내기 (복사·공유)</button>
         <div class="ai-res" id="aiRes-total"></div>
       </div>
       <div class="card ai-k" data-kind="goal">
-        <div class="card-h"><h3>목표 분석</h3></div>
+        <div class="card-h"><h3>목표 분석</h3><span class="ai-when" id="aiWhen-goal"></span></div>
         <p class="sub">대회 기록과 훈련 실시 현황으로 지금 목표 기록이 적절한지 봐요. 추천 목표로 바로 바꿀 수 있어요.</p>
         <button class="btn dark block ai-go" type="button" data-ai="goal">목표 분석 받기</button>
         <button class="btn block ai-ex" type="button" data-ai="goal" style="margin-top:8px">내 AI로 내보내기 (복사·공유)</button>
         <div class="ai-res" id="aiRes-goal"></div>
       </div>
       <div class="card ai-k" data-kind="plan">
-        <div class="card-h"><h3>계획 분석</h3></div>
+        <div class="card-h"><h3>계획 분석</h3><span class="ai-when" id="aiWhen-plan"></span></div>
         <p class="sub">대회 기록과 실시 현황으로 목표를 이루기에 지금 계획이 타당한지 봐요. 의견대로 남은 주를 다시 짤 수 있어요.</p>
         <button class="btn dark block ai-go" type="button" data-ai="plan">계획 분석 받기</button>
         <button class="btn block ai-ex" type="button" data-ai="plan" style="margin-top:8px">내 AI로 내보내기 (복사·공유)</button>
@@ -1468,7 +1468,7 @@
         <div class="ai-res" id="aiRes-plan"></div>
       </div>
       <div class="card ai-k" data-kind="exec">
-        <div class="card-h"><h3>실시 분석</h3></div>
+        <div class="card-h"><h3>실시 분석</h3><span class="ai-when" id="aiWhen-exec"></span></div>
         <p class="sub">가민 상세 기록(구간 페이스·심박 드리프트·심박 구간)으로 현재 상태와 부상·과훈련 위험을 봐요.</p>
         <div class="per-chips" id="aiExecPer"></div>
         <button class="btn dark block ai-go" type="button" data-ai="exec">실시 분석 받기</button>
@@ -8920,10 +8920,14 @@ async function runAi_(kind){
 const lvCls_=t=>/무리|부족|높|위험|어려/.test(t||'')?'bad':/보완|도전|조정|여유|낮/.test(t||'')?'warn':'';
 function aiMeta_(a){ return `<div class="hint" style="margin-top:8px">${new Date(a.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} · ${esc(a.model)}${a.days!=null?` · ${(EXEC_PER.find(x=>x[0]===a.days)||[,''])[1]}`:''}</div>`; }
 const ul_=(t,arr)=>arr&&arr.length?`<h4>${t}</h4><ul>${arr.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'';
+// 카드 제목 옆 분석 일시 (오늘이면 '오늘 06:42', 아니면 '12/14 17:30')
+function aiWhen_(kind, at){ const el=$('aiWhen-'+kind); if(!el) return; if(!at){ el.textContent=''; return; }
+  const d=new Date(at); if(isNaN(d)){ el.textContent=''; return; } const hm=`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+  el.textContent=(ymd(d)===ymd(new Date())?'오늘':`${d.getMonth()+1}/${d.getDate()}`)+' '+hm+' 분석'; }
 function renderAiRes_(kind){
   if(kind==='plan'){ const u=$('aiUndoBox'); if(u) u.innerHTML=aiPlanUndoHtml_(); }
   const out=$('aiRes-'+kind); if(!out) return;
-  const a=(P.aiRes||{})[kind] || (kind==='total'?P.ai:null); if(!a||!a.result){ out.innerHTML=''; return; }
+  const a=(P.aiRes||{})[kind] || (kind==='total'?P.ai:null); aiWhen_(kind, a&&a.result?a.at:null); if(!a||!a.result){ out.innerHTML=''; return; }
   const r=a.result;
   if(kind==='total'){
     out.innerHTML=`<div class="ai-out"><p style="margin:8px 0">${esc(r.summary)}</p>
@@ -9354,7 +9358,7 @@ function renderFreeExec_(){
   const card=$('freeExecCard'); if(!card) return; const on=(state.garmin||[]).includes(ME); card.hidden=!on; if(!on) return;
   $('feaPer').innerHTML=FEA_PER.map(([d,l])=>`<button type="button" class="chip${d===feaDays?' on':''}" data-d="${d}">${l}</button>`).join('');
   let a=null; try{ a=JSON.parse(localStorage.getItem(feaKey_())||'null'); }catch(e){}
-  const out=$('feaRes'); if(!a||!a.result){ out.innerHTML=''; return; } const r=a.result;
+  const out=$('feaRes'); aiWhen_('fea', a&&a.result?a.at:null); if(!a||!a.result){ out.innerHTML=''; return; } const r=a.result;
   out.innerHTML=`<div class="ai-out"><p style="margin:8px 0">${esc(r.summary||'')}</p>${ul_('부상·과훈련 위험', r.risks)}${ul_('다음 훈련 조언', r.advice)}
     <div class="hint" style="margin-top:8px">${new Date(a.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} · 관리자 키 · ${(FEA_PER.find(x=>x[0]===a.days)||[0,''])[1]} · 가민 ${a.n}회</div></div>`;
 }
