@@ -1358,6 +1358,13 @@
 
     <button class="btn pri block" type="button" id="makeBtn" style="height:48px; font-size:15px">훈련 계획 만들기</button>
     <button class="info-link" type="button" data-guide="goal"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.2v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="4.9" r=".95" fill="currentColor"/></svg>계획은 어떻게 계산하나요?</button>
+      <div class="card" id="freeExecCard" hidden>
+      <div class="card-h"><h3>⌚ 목표 없이 실시 분석</h3></div>
+      <p class="sub" style="margin:0 0 10px">대회 목표를 정하지 않아도 가민 러닝 기록만으로 지금 상태와 부상·과훈련 위험, 다음 훈련 조언을 받아요.</p>
+      <div class="per-chips" id="feaPer" style="margin-bottom:10px"></div>
+      <button class="btn block pri" type="button" id="feaGo">실시 분석 받기</button>
+      <div id="feaRes"></div>
+    </div>
   </div>
 
   <!-- 계획 -->
@@ -9274,7 +9281,61 @@ function tpShowSetupFresh(){
   const cd=addD(TODAY,70); $('cDate').value=ymd(addD(cd,6-dow0(cd)));
   $('editBar').hidden=true; $('makeBtn').textContent='훈련 계획 만들기';
   renderRaceMode(); renderRecs(); $('plan').hidden=true; $('setup').hidden=false;
+  renderFreeExec_(); if(!$('freeExecCard').hidden) tpLoadQuota();
 }
+// ===== 목표 없이 실시 분석: 훈련 계획이 없어도 가민 기록만으로 (관리자 키 + 가민 기록 동의 필요) =====
+const FEA_PER=[[7,'1주'],[14,'2주'],[28,'4주'],[56,'8주'],[84,'12주']];
+let feaDays=(()=>{ try{ return +localStorage.getItem('sio-fea-days')||28; }catch(e){ return 28; } })();
+const feaKey_=()=>'sio-fea-'+ME, feaOkKey_=()=>'sio-gmai-free-'+ME;
+function renderFreeExec_(){
+  const card=$('freeExecCard'); if(!card) return; const on=(state.garmin||[]).includes(ME); card.hidden=!on; if(!on) return;
+  $('feaPer').innerHTML=FEA_PER.map(([d,l])=>`<button type="button" class="chip${d===feaDays?' on':''}" data-d="${d}">${l}</button>`).join('');
+  let a=null; try{ a=JSON.parse(localStorage.getItem(feaKey_())||'null'); }catch(e){}
+  const out=$('feaRes'); if(!a||!a.result){ out.innerHTML=''; return; } const r=a.result;
+  out.innerHTML=`<div class="ai-out"><p style="margin:8px 0">${esc(r.summary||'')}</p>${ul_('부상·과훈련 위험', r.risks)}${ul_('다음 훈련 조언', r.advice)}
+    <div class="hint" style="margin-top:8px">${new Date(a.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} · 관리자 키 · ${(FEA_PER.find(x=>x[0]===a.days)||[0,''])[1]} · 가민 ${a.n}회</div></div>`;
+}
+async function runFreeExec_(){
+  const btn=$('feaGo'), out=$('feaRes');
+  let ok=null; try{ ok=localStorage.getItem(feaOkKey_()); }catch(e){}
+  if(ok!=='1'){
+    sheet(`<div class="sheet-h"><h3>⌚ 가민 기록을 AI에 보낼까요?</h3><button class="x" type="button" id="sX" aria-label="닫기">✕</button></div>
+      <p class="sub" style="margin:0 0 12px; line-height:1.6">고른 기간의 가민 러닝 기록(거리·시간·심박·케이던스·구간 상세)을 크루 관리자 키(유료 등급, AI 학습에 쓰이지 않음)로 제미나이에 보내 분석해요.</p>
+      <div class="acts" style="flex-direction:column; gap:8px"><button class="btn pri" type="button" id="feaYes" style="width:100%">동의하고 분석</button><button class="btn" type="button" id="feaNo" style="width:100%">취소</button></div>`, ()=>{
+      $('sX').onclick=closeSheet; $('feaNo').onclick=closeSheet;
+      $('feaYes').onclick=()=>{ try{ localStorage.setItem(feaOkKey_(),'1'); }catch(e){} closeSheet(); runFreeExec_(); }; });
+    return;
+  }
+  if(adminLeft()<=0){ toast('오늘 AI 분석 횟수를 다 썼어요. 내일 다시 해 주세요'); return; }
+  btn.disabled=true; btn.textContent='가민 기록 모으는 중…'; out.innerHTML='';
+  try{
+    const r=await apiPost('garminActivities',{name:ME, limit:100}); if(!r||!r.ok) throw new Error('가민 기록을 불러오지 못했어요');
+    const today=ymd(TODAY), since=ymd(addD(TODAY,-(feaDays-1)));
+    const runs=(r.activities||[]).filter(a=>/run|러닝|달리/i.test(a.type+' '+a.name) && String(a.start).slice(0,10)>=since).sort((a,b)=>a.start<b.start?-1:1);
+    if(!runs.length) throw new Error('이 기간에 가민 러닝 기록이 없어요');
+    const w=(r.activities||[]).find(a=>a.fz&&Array.isArray(a.fz.b)&&a.fz.b.length>=5);
+    const mx=w&&w.fz.max?{v:w.fz.max, src:'워치 설정'}:null, hb=w?{b:[w.fz.b[1]+1,w.fz.b[2]+1,w.fz.b[3]+1,w.fz.b[4]+1]}:null;
+    const lines=runs.map(a=>`- ${String(a.start).slice(0,16)} ${a.name||'러닝'} ${a.km}km ${fmtT(a.sec)}${a.km?` (${fmtP(a.sec/a.km)}/km)`:''}${a.hr?` 평균심박 ${a.hr}`:''}${a.cad?` 케이던스 ${a.cad}`:''}${a.detail||a.fz?` | ${gmDetailText_(a, mx, hb)}`:''}`);
+    const wk={}; runs.forEach(a=>{ const d=new Date(String(a.start).slice(0,10)), mon=ymd(addD(d,-((d.getDay()+6)%7))); wk[mon]=(wk[mon]||0)+(+a.km||0); });
+    const prompt=`[할 일: 실시 분석] 나는 정해 둔 목표 대회가 없는 러너야. 분석 기간은 최근 ${(FEA_PER.find(x=>x[0]===feaDays)||[0,''])[1]} (${since} ~ ${today})이야. 아래 가민 러닝 기록만 근거로 판단해.
+(가민 상세 뜻: 1km 구간=구간별 페이스·심박, 전후반=앞뒤 절반 비교, 심박 드리프트=전반 대비 후반 효율 저하 %로 5% 넘으면 유산소 기반 부족 신호${hb?`, 심박구간 경계(워치 설정) Z2 ${hb.b[0]} · Z3 ${hb.b[1]} · Z4 ${hb.b[2]} · Z5 ${hb.b[3]}bpm부터`:''}${mx?`, 최대 심박 ${mx.v}`:''})
+[주간 거리] ${Object.entries(wk).map(([m,k])=>`${m.slice(5)}주 ${Math.round(k)}km`).join(', ')}
+[러닝 ${runs.length}회]
+${lines.join('\n')}
+다음 JSON 하나로만 답해:
+{"summary":"현재 상태 진단 2~3문장 (훈련량·강도 분포·지구력)","risks":["부상·과훈련 위험 최대 3개, 근거 날짜·수치 포함"],"advice":["다음 1~2주 훈련 조언 최대 3개 (거리·페이스 포함)"]}`;
+    btn.textContent='분석하는 중…';
+    const h=strHash_(prompt); let prev=null; try{ prev=JSON.parse(localStorage.getItem(feaKey_())||'null'); }catch(e){}
+    if(prev && prev.day===today && prev.hash===h){ renderFreeExec_(); toast('오늘 같은 내용으로 이미 분석했어요. 저장된 결과를 보여 드려요'); return; }
+    const g=await adminGemini(prompt,'AI 실시 분석(목표 없음)');
+    try{ localStorage.setItem(feaKey_(), JSON.stringify({at:new Date().toISOString(), day:today, hash:h, days:feaDays, n:runs.length, result:g.result})); }catch(e){}
+    renderFreeExec_();
+  }catch(e){ out.innerHTML=`<div class="ai-err">${esc(e.message)}</div>`; }
+  finally{ btn.disabled=false; btn.textContent='실시 분석 받기'; }
+}
+$('feaPer').addEventListener('click',e=>{ const b=e.target.closest('[data-d]'); if(!b) return; feaDays=+b.dataset.d; try{ localStorage.setItem('sio-fea-days',feaDays); }catch(_){} renderFreeExec_(); });
+$('feaGo').onclick=()=>runFreeExec_();
+
 function tpUsable(p){ return p && p.v===1 && p.weeks && p.target && new Date(p.target.date)>=TODAY; }
 async function tpEnter(){
   tpRefreshData(); positionFab();
