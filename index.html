@@ -1449,6 +1449,7 @@
         <p class="sub">목표·계획·실시 현황을 모두 아울러 지금 상태와 해야 할 일을 정리해요.</p>
         <button class="btn dark block ai-go" type="button" data-ai="total">종합 분석 받기</button>
         <button class="btn block ai-ex" type="button" data-ai="total" style="margin-top:8px">내 AI로 내보내기 (복사·공유)</button>
+        <button class="btn block ai-paste" type="button" style="margin-top:8px">내 AI 답 붙여넣어 일정 넣기</button>
         <div class="ai-res" id="aiRes-total"></div>
       </div>
       <div class="card ai-k" data-kind="goal">
@@ -9009,19 +9010,23 @@ function aiPasteOpen_(){
   sheet(`<div class="sheet-h"><h3>내 AI 답 붙여넣기</h3><button class="x" type="button" id="sX" aria-label="닫기">✕</button></div>
     <p class="sub" style="margin:0 0 8px; line-height:1.6">계획 분석이나 종합 분석의 <b>내 AI로 내보내기</b>로 물어본 답을 통째로 붙여 넣으세요. 답 맨 끝의 JSON 일정을 찾아서 넣어요.</p>
     <textarea id="aiPasteTx" style="width:100%; min-height:180px; border-radius:10px; border:1px solid #d9d3c8; padding:10px; font:inherit; font-size:13px; box-sizing:border-box"></textarea>
-    <div id="aiPasteOut"></div>
-    <button class="btn block pri" type="button" id="aiPasteGo" style="margin-top:8px">일정 확인</button>`, ()=>{
+    <div id="aiPasteOut"></div>`, ()=>{
     $('sX').onclick=closeSheet;
-    $('aiPasteGo').onclick=()=>{ const t=$('aiPasteTx').value; let obj=null;
-      const blocks=[...t.matchAll(/```(?:json)?\s*([\s\S]*?)```/g)].map(m=>m[1]); blocks.push(t.slice(t.indexOf('{'), t.lastIndexOf('}')+1));
-      for(const b of blocks.reverse()){ try{ const o=JSON.parse(b); if(o&&(Array.isArray(o.plan)||Array.isArray(o))){ obj=Array.isArray(o)?{plan:o}:o; break; } }catch(e){} }
+    // 붙여 넣으면 바로 일정을 찾아 미리보기 (따로 누를 버튼 없음)
+    let tm=null; $('aiPasteTx').addEventListener('input',()=>{ clearTimeout(tm); tm=setTimeout(check,250); }); setTimeout(()=>$('aiPasteTx').focus(),100);
+    function check(){ try{ check_(); }catch(e){ $('aiPasteOut').innerHTML=`<div class="hint" style="color:#b23a2b; margin-top:8px">일정을 읽다 오류가 났어요: ${esc(e.message)}</div>`; } }
+    function check_(){ const t=$('aiPasteTx').value; let obj=null; if(!t.trim()){ $('aiPasteOut').innerHTML=''; return; }
+      // AI 답의 흔한 JSON 흠(둥근 따옴표·끝 쉼표·주석)을 고쳐서 읽기
+      const fix=b=>b.replace(/[\u201C\u201D]/g,'"').replace(/[\u2018\u2019]/g,"'").replace(/^\s*\/\/.*$/gm,'').replace(/,\s*([}\]])/g,'$1');
+      const blocks=[...t.matchAll(/```(?:json|JSON)?\s*([\s\S]*?)```/g)].map(m=>m[1]); blocks.push(t.slice(t.indexOf('{'), t.lastIndexOf('}')+1)); if(t.indexOf('[')>=0) blocks.push(t.slice(t.indexOf('['), t.lastIndexOf(']')+1));
+      for(const b of blocks.reverse()){ for(const x of [b, fix(b)]){ try{ const o=JSON.parse(x); if(o&&(Array.isArray(o.plan)||Array.isArray(o))){ obj=Array.isArray(o)?{plan:o}:o; break; } }catch(e){} } if(obj) break; }
       const B=aiBase_(), full=obj&&Array.isArray(obj.plan)&&aiPlanClean_(obj);
       if(obj && B && !full) obj=aiMergeBase_(obj, B);   // 고친 날만 붙여 넣은 답
       const c=obj&&aiPlanClean_(obj);
       if(!c){ $('aiPasteOut').innerHTML='<div class="hint" style="color:#b23a2b; margin-top:8px">일정 JSON을 찾지 못했거나 날짜가 맞지 않아요. 내보내기를 다시 해서 받은 답을 붙여 넣어 주세요.</div>'; return; }
       $('aiPasteOut').innerHTML=aiPlanPreview_(c)+`<button class="btn block pri" type="button" id="aiPastePut" style="margin-top:8px">이 일정 그대로 계획에 넣기 (${c.days.length}일)</button>`;
       $('aiPastePut').onclick=()=>{ P.aiRes=P.aiRes||{}; P.aiRes.paste={at:new Date().toISOString(), result:obj, goalSec:P.goalSec, race:P.target.date}; P.aiBase={from:'paste'}; closeSheet(); aiPlanApply_(c,'paste'); };
-    };
+    }
   });
 }
 document.addEventListener('click',e=>{ if(e.target.closest('.ai-paste') && P) aiPasteOpen_(); });
