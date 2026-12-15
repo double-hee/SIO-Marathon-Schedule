@@ -9321,7 +9321,7 @@ function exLaps_(det, plan){ const L=(det&&det.laps||[]).filter(l=>l[0]>=50&&l[1
       arr.forEach(y=>{ const tg=y.t==='I'?z.interval:y.t==='T'?z.tempo:y.t==='M'?z.mp:y.t==='L'?z.lsd:y.t==='E'?z.easy:null, tol=y.t==='M'?3:y.t==='L'||y.t==='E'?12:5; ni[y.t]=(ni[y.t]||0)+1; Object.assign(y,{n:ni[y.t], tgt:tg, ok:tg?Math.abs(y.pace-tg)<=tol:true}); }); } return arr; },[]); }
 function exTodayHtml_(act, plan){ const det=act.detail||{}, st=exLaps_(det, plan);
   const head=`<div class="cc-kv"><div><b class="mono">${(+act.km).toFixed(1)}km</b><span>거리${plan&&plan.km?` (계획 ${plan.km}km)`:''}</span></div><div><b class="mono">${fmtT(act.moveSec||act.sec)}</b><span>시간</span></div><div><b class="mono">${act.hr||'-'}</b><span>평균 심박</span></div></div>`;
-  if(!st){ const sp=det.splits||[]; if(!sp.length) return head+'<div class="hint" style="margin:6px 0">가민 상세 기록(구간·심박)이 아직 안 들어왔어요. 보통 러닝을 동기화하고 몇 분 뒤 들어와요. 들어오면 랩·구간별로 보여줘요.</div>'; const mx=Math.max(...sp.map(s=>s[0])), mn=Math.min(...sp.map(s=>s[0])), hb=hrBounds_(P), zz=hb&&hrZones_(det.hist,hb.b), zc=['#9DB4C8','#5C8C6A','#E0B341','#E8890C','#E5484D'];
+  if(!st){ const sp=det.splits||[]; if(!sp.length) return head+'<div class="hint" style="margin:6px 0">가민 상세 기록(구간·심박)이 아직 안 들어왔어요. 가민의 상세 기록이나 FIT 파일 중 먼저 오는 것으로 랩·구간을 채워요.</div>'; const mx=Math.max(...sp.map(s=>s[0])), mn=Math.min(...sp.map(s=>s[0])), hb=hrBounds_(P), zz=hb&&hrZones_(det.hist,hb.b), zc=['#9DB4C8','#5C8C6A','#E0B341','#E8890C','#E5484D'];
     return head+`<h4>1km 구간</h4><div class="cc-mix">${sp.map((s,i)=>`<div><span>${i+1}km</span><span class="t"><i style="width:${30+(mx-s[0])/(mx-mn||1)*70}%;background:#2B5C8F"></i></span><span class="v mono">${fmtP(s[0])} · ${s[1]||'-'}</span></div>`).join('')}</div>
       <div class="hint">${det.laps===undefined?'랩 정보가 없는 기록이라 1km 구간으로 보여줘요. 서버 업데이트 뒤 들어온 러닝부터 랩별로 나와요.':'랩이 하나뿐이라 1km 구간으로 보여줘요.'}</div>
       ${zz?`<h4>심박 구간</h4><div class="cc-zbar">${zz.map((v,i)=>v?`<i style="width:${v}%;background:${zc[i]}"></i>`:'').join('')}</div><div class="hint">${zz.map((v,i)=>`Z${i+1} ${v}%`).join(' · ')}</div>`:''}`; }
@@ -9348,7 +9348,10 @@ async function renderExecToday_(force){ const box=$('execToday'); if(!box) retur
   let plan=null; P.weeks.forEach(w=>w.days.forEach(d=>{ if(d.date===today&&d.type!=='rest'&&d.type!=='none') plan=d; }));
   if(!acts.length){ EX_TODAY_={day:'',html:'',act:null,plan}; box.innerHTML='<div class="hint" style="margin:8px 0">오늘 가민 러닝 기록이 아직 없어요.</div>'; return; }
   plan=null; P.weeks.forEach(w=>w.days.forEach(d=>{ if(d.date===today&&d.type!=='rest'&&d.type!=='none') plan=d; }));
-  EX_TODAY_={day:today, at:Date.now(), act:acts[0], plan, html:`<div class="cc-today"><h4 style="margin-top:6px">오늘 러닝 · ${esc(acts[0].name||'러닝')}</h4>${exTodayHtml_(acts[0], plan)}</div>`}; box.innerHTML=EX_TODAY_.html; }
+  // 상세(구간·랩)가 없으면 서버가 가민에서 마지막으로 받은 시각을 같이 보여 줌 (요약·상세·FIT 파일)
+  let rv=''; const dt=acts[0].detail; if(!dt||!(dt.laps||dt.splits)){ const g=await apiPost('garminStamp',{name:ME}).catch(()=>null), m=g&&g.recv||{}, w=x=>x&&x.t?ccWhen(x.t):'아직 없음';
+    rv=`<div class="hint" style="margin:4px 0 8px">서버가 가민에서 마지막으로 받은 시각 · 요약 ${w(m.acts)} · 상세 ${w(m.details)} · FIT 파일 ${w(m.files)}${m.details&&m.details.err?` · 상세 처리 오류: ${esc(m.details.err)}`:''}${m.files&&m.files.err?` · 파일 처리 오류: ${esc(m.files.err)}`:''}</div>`; }
+  EX_TODAY_={day:today, at:Date.now(), act:acts[0], plan, html:`<div class="cc-today"><h4 style="margin-top:6px">오늘 러닝 · ${esc(acts[0].name||'러닝')}</h4>${exTodayHtml_(acts[0], plan)}${rv}</div>`}; box.innerHTML=EX_TODAY_.html; }
 
 function renderAiOut(){ renderAiRes_('total'); }
 // AI가 짠 일정 정리·검사 (날짜 범위, 종류, 거리 상한)
