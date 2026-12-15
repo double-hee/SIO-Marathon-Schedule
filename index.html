@@ -341,6 +341,12 @@
   .cc-goal input::placeholder, .ccw::placeholder{color:#C9C2B6}
   .cc-goal button{border:1px solid #E8E2D8; background:#fff; border-radius:10px; min-width:52px; min-height:48px; font:inherit; font-weight:700; font-size:13px}
 .lg-row{cursor:pointer} .lg-row:active td{background:#F5F1EA}
+.segs{display:flex; flex-wrap:wrap; align-items:center; gap:3px 4px; margin-top:5px; font-size:12px; line-height:1.4}
+  .segs .sg i{font-style:normal; display:inline-block; border-radius:6px; padding:2px 6px; background:#F1EEE8; color:#3F3A33; font-family:var(--f-mono); font-size:11.5px}
+  .segs .sg.rep{border:1px dashed #E2B8AE; border-radius:8px; padding:2px 4px} .segs .sg.rep b{font-size:12px; color:#D2553A; margin-left:2px}
+  .segs em{font-style:normal; color:var(--faint); font-size:11px} .segs .tot{margin-left:auto; color:var(--sub); font-family:var(--f-mono); font-size:11.5px}
+  .segs .k-W,.segs .k-C{background:#EAF0F6!important} .segs .k-I{background:#FCE7E2!important; color:#B23A26!important} .segs .k-T{background:#FBEEDC!important; color:#9A5D0E!important} .segs .k-M{background:#EFE8F8!important; color:#5E3B95!important} .segs .k-L{background:#E5EEF8!important; color:#24507F!important} .segs .k-R{background:#EAF4EC!important}
+  .cc-t tr.rep-h td{background:#FCF4F1; font-size:12px; padding:5px 6px}
   .rd-head{display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:13.5px; color:var(--sub); margin-bottom:6px} .rd-head b{color:var(--ink); font-size:16px}
   .rd-desc{white-space:pre-line; font-size:14px; line-height:1.6; background:#FAF8F4; border-radius:10px; padding:10px 12px}
   .rd-act{border:1px solid #E8E2D8; border-radius:12px; margin-top:12px} .rd-act summary{padding:11px 12px; font-size:14px; cursor:pointer; min-height:44px} .rd-act>div{padding:0 12px 12px}
@@ -8601,7 +8607,7 @@ function renderWeeks(){
       <div class="wbar"><i style="width:${plan?Math.min(100,done/plan*100):0}%"></i></div>
       ${open?`<div class="daylist">${(()=>{ const pd=wi===cw?w.days.filter(d=>d.type!=='none'&&d.date<t):[]; if(!pd.length) return ''; const ses=pd.filter(d=>d.type!=='rest'), dn=ses.filter(d=>d.done).length;
           return `<button type="button" class="past-days" id="pastDays" aria-expanded="${showPastDays}">지난 날 ${pd.length}일 ${showPastDays?'접기':'보기'} <span>완료 ${dn}/${ses.length}회</span></button>`; })()}${w.days.filter(d=>d.type!=='none' && (showPastDays || wi!==cw || d.date>=t)).map((d,_)=>{ const di=w.days.indexOf(d), dt=new Date(d.date);
-        return `<div class="day ${d.type}${d.done?' done':''}${d.date===t?' today':''}"><div class="dt dmain" data-w="${wi}" data-d="${di}"><b>${DOW[dow0(dt)]}</b>${mdd(dt)}</div><div class="dmain" data-w="${wi}" data-d="${di}" style="min-width:0;cursor:pointer"><div class="tt">${d.type!=='rest'?`<span class="tag ${d.type}">${{easy:'조깅',point:'포인트',long:'롱런',race:'대회'}[d.type]}</span>`:''}${esc(d.title)}</div><div class="ds">${esc(withKmh(paceTok_(d.desc)))}${d.done&&d.actKm?` · <b style="color:var(--green)">${d.actKm}km${durSec_(d)?` ${fmtDur_(durSec_(d))}`:''}</b>`:''}</div></div>
+        return `<div class="day ${d.type}${d.done?' done':''}${d.date===t?' today':''}"><div class="dt dmain" data-w="${wi}" data-d="${di}"><b>${DOW[dow0(dt)]}</b>${mdd(dt)}</div><div class="dmain" data-w="${wi}" data-d="${di}" style="min-width:0;cursor:pointer"><div class="tt">${d.type!=='rest'?`<span class="tag ${d.type}">${{easy:'조깅',point:'포인트',long:'롱런',race:'대회'}[d.type]}</span>`:''}${esc(d.title)}</div><div class="ds">${esc(withKmh(paceTok_(d.desc)))}${d.done&&d.actKm?` · <b style="color:var(--green)">${d.actKm}km${durSec_(d)?` ${fmtDur_(durSec_(d))}`:''}</b>`:''}</div>${segLine_(d)}</div>
           <div class="dact">${d.type!=='rest'?`<button type="button" class="ck${d.done?' on':''}" data-w="${wi}" data-d="${di}" aria-label="완료 표시">✓</button>`:''}${d.type!=='race'?`<button type="button" class="ed" data-w="${wi}" data-d="${di}" aria-label="고치기">✎</button>`:''}</div></div>`; }).join('')}
         ${gmOn && w.days.some(d=>d.date>=t && gmSendable_(d) && !d.done) ? `<button type="button" class="gm-send" data-gw="${wi}">⌚ 이 주 훈련 워치로 보내기${w.days.some(d=>d.gmSent)?' · 보냄':''}</button>`:''}</div>`:''}</div>`; }).join('');
 }
@@ -9391,6 +9397,32 @@ function exTodayHtml_(act, plan){ const det=act.detail||{}, st=exLaps_(det, plan
    ${main.length>1?`<h4>${WT_[mainT][0]} 구간 페이스</h4><div class="cc-mix">${main.map(x=>`<div><span>${x.n}</span><span class="t"><i style="width:${40+(ms-x.pace)/(ms-mf||1)*60}%;background:${WT_[mainT][1]};opacity:${x.ok?1:.5}"></i></span><span class="v mono">${fmtP(x.pace)} · ${x.hr||'-'}</span></div>`).join('')}</div>`:''}
    <h4>구간별 분석</h4><ul class="cc-l">${lines.map(x=>`<li>${x}</li>`).join('')}</ul>
    <div class="hint">${plan&&plan.steps&&exSteps_(plan.steps).length&&Math.abs(exSteps_(plan.steps).length-st.length)<=1?'계획한 워크아웃 단계 순서대로 랩을 맞췄어요':'랩의 페이스로 구간 종류를 추정했어요'} · 워치 랩 기준</div>`; }
+
+// ===== 훈련 구간: 워치로 보내는 워크아웃(gmWorkout_)과 같은 기준으로 구간·거리·페이스를 정확히 =====
+function daySegs_(d){ if(!d||d.type==='rest'||d.type==='none'||d.type==='race'||!(+d.km>0)) return [];
+  let w; try{ w=gmWorkout_(d); }catch(e){ return []; } const z=zones();
+  const near=p=>{ const c=[['조깅',z.easy,'E'],['LSD',z.lsd,'L'],['마라톤 페이스',z.mp,'M'],['템포',z.tempo,'T'],['인터벌',z.interval,'I']]; return c.sort((a,b)=>Math.abs(a[1]-p)-Math.abs(b[1]-p))[0]; };
+  const one=x=>{ const pace=x.targetValueLow&&x.targetValueHigh?(1000/x.targetValueLow+1000/x.targetValueHigh)/2:null, m=x.durationType==='DISTANCE'?+x.durationValue:0, sec=x.durationType==='TIME'?+x.durationValue:0;
+    let nm, k; if(x.intensity==='WARMUP'){ nm='워밍업'; k='W'; } else if(x.intensity==='COOLDOWN'){ nm='쿨다운'; k='C'; } else if(x.intensity==='RECOVERY'){ nm='회복'; k='R'; } else if(x.intensity==='INTERVAL'){ nm='인터벌'; k='I'; } else { const n=pace?near(pace):['조깅',0,'E']; nm=/빌드업/.test(x.description||'')?'후반 빌드업':n[0]; k=/빌드업/.test(x.description||'')?'M':n[2]; }
+    return {nm, k, m, sec, pace}; };
+  const out=[]; (w.segments[0].steps||[]).forEach(x=>{ if(x.type==='WorkoutRepeatStep') out.push({rep:x.repeatValue, steps:(x.steps||[]).map(one)}); else out.push(one(x)); });
+  return out; }
+const segLen_=x=>x.m?(x.m>=1000?(Math.round(x.m/100)/10)+'km':x.m+'m'):x.sec?(x.sec>=60&&x.sec%60===0?x.sec/60+'분':x.sec+'초'):'';
+const segPace_=x=>x.pace?` ${fmtP(x.pace)}`:'';
+// 주간 계획 한 줄: 워밍업 2km 5:26 → 1km × 6 (인터벌 4:07 · 회복 90초) → 쿨다운 2km 5:41
+function segLine_(d){ const sg=daySegs_(d); if(!sg.length) return ''; const zr=zones().recov, mOf=y=>y.m||(y.sec?y.sec/(y.pace||zr)*1000:0), est=sg.some(x=>x.rep?x.steps.some(y=>!y.m&&y.sec):!x.m&&x.sec);   // 시간으로 정한 회복은 회복 조깅 페이스로 거리 추정
+  const tot=sg.reduce((a,x)=>a+(x.rep?x.rep*x.steps.reduce((b,y)=>b+mOf(y),0):mOf(x)),0)/1000;
+  const part=x=>x.rep?`<span class="sg rep">${x.steps.filter(y=>y.k!=='R'||y.m||y.sec).map(y=>`<i class="k-${y.k}">${y.nm} ${segLen_(y)}${segPace_(y)}</i>`).join(' · ')} <b>× ${x.rep}</b></span>`:`<span class="sg"><i class="k-${x.k}">${x.nm} ${segLen_(x)}${segPace_(x)}</i></span>`;
+  return `<div class="segs">${sg.map(part).join('<em>→</em>')}${sg.length>1&&tot?`<span class="tot">${est?'≈':'='} ${Math.round(tot*10)/10}km</span>`:''}</div>`; }
+// 상세 창: 구간 막대 + 표
+function segTable_(d){ const sg=daySegs_(d); if(!sg.length) return ''; const z=zones(), flat=[];
+  sg.forEach(x=>{ if(x.rep){ for(let i=0;i<x.rep;i++) x.steps.forEach(y=>flat.push(y)); } else flat.push(x); });
+  const secOf=y=>y.sec||(y.m/1000)*(y.pace||z.recov), kmap={W:'W',C:'C',R:'R',I:'I',T:'T',M:'M',L:'L',E:'E'};
+  return `<h4>구간</h4><div class="cc-wbar">${flat.map(y=>`<i style="flex:${Math.max(1,secOf(y))};background:${WT_[kmap[y.k]||'E'][1]}"></i>`).join('')}</div>
+   <table class="cc-t sm" style="margin-top:6px"><thead><tr><th>구간</th><th>거리·시간</th><th>목표 페이스</th><th>예상</th></tr></thead><tbody>${sg.map(x=>x.rep
+     ?`<tr class="rep-h"><td colspan="4"><b>${x.rep}회 반복</b></td></tr>`+x.steps.map(y=>`<tr><td>　<span class="tag" style="background:${WT_[kmap[y.k]||'E'][1]};color:#fff">${y.nm}</span></td><td class="mono">${segLen_(y)} × ${x.rep}</td><td class="mono">${y.pace?fmtP(y.pace)+'/km':'편하게'}</td><td class="mono">${fmtDur_(secOf(y)*x.rep)}</td></tr>`).join('')
+     :`<tr><td><span class="tag" style="background:${WT_[kmap[x.k]||'E'][1]};color:#fff">${x.nm}</span></td><td class="mono">${segLen_(x)}</td><td class="mono">${x.pace?fmtP(x.pace)+'/km':'편하게'}</td><td class="mono">${fmtDur_(secOf(x))}</td></tr>`).join('')}</tbody></table>
+   <div class="hint" style="margin-top:4px">워치로 보내는 워크아웃과 같은 구간이에요 · 목표 페이스 ±10초</div>`; }
 // ===== 날짜 상세: 주간 계획(계획 + 실시 변동) · 훈련 일지(실시 상세 — km 스플릿·심박·랩 그래프) =====
 let RD_GM_={at:0, acts:null};
 async function rdActs_(){ if(!(state.garmin||[]).includes(ME)) return []; if(RD_GM_.acts&&Date.now()-RD_GM_.at<120000) return RD_GM_.acts;
@@ -9451,7 +9483,7 @@ function openDayDetail(wi,di){ const w=P.weeks[wi], d=w.days[di], dt=new Date(d.
   sheet(`<div class="sheet-h"><h3>${mdd(dt)} (${DOW[dow0(dt)]}) ${esc(d.title)}</h3><button class="x" type="button" id="sX" aria-label="닫기">✕</button></div>
    <div class="rd-head">${d.type!=='rest'?`<span class="tag ${d.type}">${TN[d.type]||''}</span>`:''}${d.km?`<b class="mono">${d.km}km</b>`:''}${tgt?`<span class="mono">목표 ${fmtP(tgt.p)}/km · 시속 ${kmh(tgt.p)}</span>`:''}${d.km&&tgt?`<span class="mono">예상 ${fmtDur_(d.km*tgt.p)}</span>`:''}</div>
    ${d.desc?`<h4>훈련 내용</h4><div class="rd-desc">${esc(withKmh(paceTok_(d.desc)))}</div>`:''}
-   ${rdStepsHtml_(d)}
+   ${segTable_(d)}
    ${d.type!=='rest'?`<details class="rd-act"${d.done?' open':''}><summary>${d.done?`실시 내용 · <b>${(+d.actKm||0).toFixed(1)}km${durSec_(d)?' '+fmtDur_(durSec_(d)):''}</b>${d.garminId?' ⌚':''}`:'아직 실시 안 함'}</summary><div id="rdAct">${d.done?rdDiffHtml_(d,null)+(d.note?`<div class="hint" style="margin:6px 0">${esc(d.note)}</div>`:'')+'<div class="hint">가민 기록 불러오는 중…</div>':'<div class="hint">완료 표시(✓)를 하거나 가민 러닝이 들어오면 계획 대비 변동이 여기 보여요.</div>'}</div></details>`:''}
    <div class="acts" style="margin-top:12px">${d.type!=='race'?'<button class="btn" type="button" id="rdEdit">계획 고치기</button>':''}${d.type!=='rest'?`<button class="btn pri" type="button" id="rdDone">${d.done?'기록 고치기':'완료 표시'}</button>`:''}</div>`,()=>{
     $('sX').onclick=closeSheet; const e2=$('rdEdit'); if(e2) e2.onclick=()=>{ closeSheet(); openEdit(wi,di); }; const dn=$('rdDone'); if(dn) dn.onclick=()=>{ closeSheet(); openDone(wi,di); };
@@ -10013,7 +10045,7 @@ function gmWorkout_(d){
   if(Array.isArray(d.steps) && d.steps.length){ steps.push(...fromSteps(d.steps,0)); }
   if(steps.length){}
   else if((m=t.match(/인터벌\s*1km\s*×\s*(\d+)/))){
-    const n=+m[1], rest=Math.max(0,km-n), wu=Math.max(1,Math.round(rest*0.6*2)/2), cd=Math.max(1,rest-wu);
+    const n=+m[1], rk=n*90/z.recov, rest=Math.max(2,km-n-rk), wu=Math.max(1,Math.round(rest*0.6*2)/2), cd=Math.max(1,Math.round((rest-wu)*2)/2);   // 회복 90초 조깅 거리까지 빼고 앞뒤 조깅을 나눔 → 합계가 계획 거리와 맞음
     steps.push(st('WARMUP', wu*1000, EZ, '워밍업 조깅'));
     const rep={type:'WorkoutRepeatStep', stepOrder:++order, repeatType:'REPEAT_UNTIL_STEPS_CMPLT', repeatValue:n, skipLastRestStep:false, steps:[]};
     rep.steps.push(st('INTERVAL', 1000, z.interval, '1km 빠르게'));
