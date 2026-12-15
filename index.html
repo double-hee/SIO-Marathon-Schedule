@@ -336,8 +336,8 @@
   .cc-cb{border:1px solid #E8E2D8; border-radius:12px; margin:10px 0; background:#FCFBF8}
   .cc-cb summary{padding:10px 12px; font-weight:700; font-size:13.5px; cursor:pointer; min-height:44px}
   .cc-cb p{margin:0; padding:8px 12px; font-size:13px; line-height:1.6; border-top:1px solid #F1ECE4}
-  .cc-goal{display:flex; gap:6px; align-items:center}
-  .cc-goal input{flex:1; text-align:center; font-weight:800; font-size:22px; border:1px solid #E8E2D8; border-radius:12px; padding:8px; min-height:48px; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none}
+  .cc-goal{display:flex; gap:6px; align-items:center; max-width:100%}
+  .cc-goal input{flex:1; min-width:0; width:100%; text-align:center; font-weight:800; font-size:22px; border:1px solid #E8E2D8; border-radius:12px; padding:8px; min-height:48px; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none}
   .cc-goal input::placeholder, .ccw::placeholder{color:#C9C2B6}
   .cc-goal button{border:1px solid #E8E2D8; background:#fff; border-radius:10px; min-width:52px; min-height:48px; font:inherit; font-weight:700; font-size:13px}
   .cc-mon{display:grid; grid-template-columns:repeat(auto-fit,minmax(90px,1fr)); gap:6px}
@@ -8806,7 +8806,8 @@ function aiPrompt(useGarmin, forExport, days){
   const win = days==null ? 28 : days, cap = (isEx||mode==='exec') ? 500 : 28;
   const tg=P.target, z=zones(), recs=REC_KINDS.map(x=>({lab:x.lab,...P.recs[x.k]})).filter(r=>r.sec);
   const recent=MY_RECORDS.slice(0,10).map(r=>`${r.date} ${r.raceName} ${r.event} ${r.result}`).join('\n');
-  const wk=P.weeks.map(w=>`${w.no}주(${w.mon}~, ${w.phase}): `+w.days.filter(d=>d.type!=='none').map(d=>`${DOW[dow0(new Date(d.date))]} ${d.type==='rest'?'휴식':d.title}${d.done?(d.garminId&&!useGarmin?' [완료]':` [완료 ${d.actKm}km${durSec_(d)?' '+fmtDur_(durSec_(d)):''}${d.garminId&&d.note?' '+String(d.note).replace('⌚ 가민 · ',''):''}]`):''}`).join(', ')).join('\n');
+  const exToday=mode==='exec'&&win===0, tdy=ymd(TODAY);
+  const wk=P.weeks.filter(w=>!exToday||w.days.some(d=>d.date===tdy)).map(w=>`${w.no}주(${w.mon}~, ${w.phase}): `+w.days.filter(d=>d.type!=='none').map(d=>`${DOW[dow0(new Date(d.date))]} ${d.type==='rest'?'휴식':d.title}${d.done?(d.garminId&&!useGarmin?' [완료]':` [완료 ${d.actKm}km${durSec_(d)?' '+fmtDur_(durSec_(d)):''}${d.garminId&&d.note?' '+String(d.note).replace('⌚ 가민 · ',''):''}]`):''}`).join(', ')).join('\n');
   const since=ymd(addD(new Date(TODAY),-win)), dets=useGarmin && P.gmDetails ? Object.keys(P.gmDetails).filter(k=>k>=since).sort().slice(-cap) : [];
   const wkTxt = win>=9999 ? '계획 전체' : win===0 ? '오늘' : win%7===0 ? `최근 ${win/7}주` : `최근 ${win}일`;
   const dx=dets.length ? `\n[${wkTxt} 러닝 상세 (가민, 구간은 페이스/평균심박. 심박 드리프트=전반 대비 후반 효율 저하 %, 5% 넘으면 유산소 기반 부족 신호. 심박구간 Z1~Z5는 아래 경계 기준, 심박구간이 없는 날은 구간 정보 없음)]${hrMaxOf_(P)?`\n개인 최대 심박: ${hrMaxOf_(P).v}bpm (러너가 직접 입력)`:'\n개인 최대 심박: 입력 안 함'}${hrBounds_(P)?`\n심박구간 경계(${hrBounds_(P).src}): Z1 <${hrBounds_(P).b[0]} · Z2 ${hrBounds_(P).b[0]}~${hrBounds_(P).b[1]-1} · Z3 ${hrBounds_(P).b[1]}~${hrBounds_(P).b[2]-1} · Z4 ${hrBounds_(P).b[2]}~${hrBounds_(P).b[3]-1} · Z5 ${hrBounds_(P).b[3]}+ bpm`:'\n심박구간: 기준 없음 (구간을 추정하지 말 것)'}\n${dets.map(k=>`${k} ${P.gmDetails[k]}`).join('\n')}` : '';
@@ -8901,6 +8902,16 @@ ${aiPlanSpec_()}
   if(mode==='plan') return `[할 일: 계획 분석] 대회 기록과 훈련 실시 현황을 보고, 목표 기록을 이루기에 남은 주간 계획(주간 거리, 포인트 훈련 종류와 빈도, 롱런 길이, 테이퍼)이 타당한지 판단하고, 남은 일정을 목표에 맞게 ${aiBase_()?'고쳐':'새로 짜'}.${aiPlanSpec_()}
 다음 JSON 하나로만 답해:
 {"verdict":"타당|보완 필요|무리 중 하나","summary":"판단 근거 2~3문장","issues":["부족하거나 무리한 점 최대 4개"],"changes":["새 일정에서 크게 바뀐 점 최대 4개"],${AI_PLAN_SCHEMA_}}`;
+  if(mode==='exec'&&wkTxt==='오늘'){ const a=EX_TODAY_.act, pl=EX_TODAY_.plan, det=a&&a.detail||{}, laps=det.laps||[], sp=det.splits||[];
+    const run=a?`${a.name||'러닝'} ${(+a.km).toFixed(2)}km ${fmtT(a.moveSec||a.sec)} (평균 ${fmtP((a.moveSec||a.sec)/a.km)}/km) 평균 심박 ${a.hr||'-'}${a.maxHr?` 최고 ${a.maxHr}`:''}${a.cad?` 케이던스 ${a.cad}`:''}${det.drift!=null?` 심박 드리프트 ${det.drift}%`:''}`
+      +(laps.length?`\n랩: ${laps.map((l,i)=>`${i+1}) ${l[0]}m ${fmtP(l[1]/(l[0]/1000))}/km 심박 ${l[2]||'-'}`).join(', ')}`:sp.length?`\n1km 구간: ${sp.map((x,i)=>`${i+1}km ${fmtP(x[0])} 심박 ${x[1]||'-'}`).join(', ')}`:''):'(오늘 가민 기록 없음 — 계획의 완료 기록으로 판단)';
+    return `[할 일: 오늘 실시 분석] 오늘(${today}) 한 러닝 하나만 분석해. 대회 목표 달성 가능성이나 전체 훈련 계획 평가는 하지 마.
+[오늘 계획] ${pl?`${pl.title} ${pl.km}km${pl.desc?` — ${String(paceTok_(pl.desc)).replace(/\n/g,' / ')}`:''}`:'없음'}
+[오늘 기록] ${run}
+[기준 페이스] 조깅 ${fmtP(zones().easy)}, 회복 조깅 ${fmtP(zones().recov)} 이상, LSD ${fmtP(zones().lsd)}, 마라톤 ${fmtP(zones().mp)}, 템포 ${fmtP(zones().tempo)}, 인터벌 ${fmtP(zones().interval)} /km
+계획한 훈련의 목적(회복·유산소·역치 등)에 맞는 강도였는지, 페이스·심박·구간 흐름이 어땠는지 오늘 기록의 숫자를 근거로 평가해.
+다음 JSON 하나로만 답해:
+{"summary":"오늘 운동 평가 2문장","good":["잘한 점 최대 2개"],"improve":["아쉬운 점 최대 2개"],"tomorrow":["내일 훈련 조언 1~2개"]}`; }
   if(mode==='exec') return `[할 일: 실시 분석] 분석 기간은 ${wkTxt} (${since} ~ ${today})이야. 이 기간에 실제로 한 훈련${hasG?'과 가민 상세(1km 구간 페이스·심박, 전후반, 심박 드리프트, 심박 구간)':''}만 근거로 판단해. 기간 밖 기록은 참고만 해.${hasG?'':' 가민 상세가 없으면 완료 기록의 거리·시간으로 판단해.'}
 다음 JSON 하나로만 답해:
 {"summary":"현재 상태 진단 2~3문장","risks":["부상·과훈련 위험 최대 3개"]}`;
@@ -8947,6 +8958,7 @@ function aiStart_(kind){
 function strHash_(t){ let h=5381; for(let i=0;i<t.length;i++) h=((h<<5)+h+t.charCodeAt(i))|0; return (h>>>0).toString(36)+'.'+t.length; }
 async function runAi_(kind){
   kind=kind||'total';
+  if(kind==='exec'&&execDays===0) await renderExecToday_(true);   // 오늘 기록(랩·구간)을 먼저 불러와 질문에 넣음
   const key=gemKey(), model=gemModel(), useG=!key && !!(P.gmAi&&P.gmAi.on) && (state.garmin||[]).includes(ME);
   const prompt=aiPrompt(useG, kind, kind==='exec'?execDays:28);
   const planKind=kind==='plan'||kind==='total', B=planKind?aiBase_():null;
@@ -9000,7 +9012,7 @@ function renderAiRes_(kind){
     out.innerHTML=`<div class="ai-out"><p style="margin:8px 0">${r.verdict?`<span class="ai-lv ${lvCls_(r.verdict)}">${esc(r.verdict)}</span>`:''}${esc(r.summary||'')}</p>
       ${ul_('부족하거나 무리한 점', r.issues)}${ul_('새 일정에서 바뀐 점', r.changes)}${aiPlanBlock_(r,'plan')}${aiMeta_(a)}</div>`;
   }else if(kind==='exec'){
-    out.innerHTML=`<div class="ai-out"><p style="margin:8px 0">${esc(r.summary||'')}</p>${ul_('부상·과훈련 위험', r.risks)}${aiMeta_(a)}</div>`;
+    out.innerHTML=`<div class="ai-out"><p style="margin:8px 0">${esc(r.summary||'')}</p>${ul_('잘한 점', r.good)}${ul_('아쉬운 점', r.improve)}${ul_('내일 조언', r.tomorrow)}${ul_('부상·과훈련 위험', r.risks)}${aiMeta_(a)}</div>`;
   }
 }
 // ===== 종합 분석 (단계별): 1 목표 → 2 주간 계획 → 3 일간 일정 → 4 종합 의견 =====
@@ -9021,16 +9033,21 @@ const ccWhen=at=>{ const d=new Date(at); if(isNaN(d)) return ''; const hm=`${Str
 const ccIsFull=()=>P.target.dist>=40;
 
 // ---- 계산: 실제 훈련 기록 (계획의 완료 기록 + 가민 추가 러닝) ----
+// 가민 연결이면 가민 러닝 기록(최근 100개)으로 계산 — 계획을 다시 만들면 예전 완료 기록이 계획에서 빠지기 때문
+let CC_GM_={at:0, acts:null, busy:false};
+function ccGmFetch(){ if(CC_GM_.busy||!(state.garmin||[]).includes(ME)||Date.now()-CC_GM_.at<10*60000) return; CC_GM_.busy=true;
+  apiPost('garminActivities',{name:ME, limit:100}).then(r=>{ CC_GM_={at:Date.now(), busy:false, acts:r&&r.ok?(r.activities||[]).filter(a=>/run|러닝|달리/i.test(String(a.type)+' '+String(a.name))):CC_GM_.acts}; if(CC_GM_.acts&&$('ccStage')&&!$('coachView').hidden) ccRender(); }).catch(()=>{ CC_GM_.busy=false; CC_GM_.at=Date.now(); }); }
 function ccLoad(){ const t=TODAY, mon=d=>ymd(addD(new Date(d),-((new Date(d).getDay()+6)%7))), wk={}, logs=[];
-  const since=ymd(addD(new Date(t),-56)), today=ymd(t);
-  P.weeks.forEach(w=>w.days.forEach(d=>{ if(d.done && d.date>=since && d.date<=today){ const km=+d.actKm||0; if(km>0) logs.push({date:d.date, km, sec:durSec_(d)}); } }));
-  (P.extra||[]).forEach(x=>{ if(x.date>=since && x.date<=today && +x.km>0) logs.push({date:x.date, km:+x.km, sec:durSec_(x)}); });
+  const since=ymd(addD(new Date(t),-56)), today=ymd(t), gm=CC_GM_.acts;
+  if(gm) gm.forEach(a=>{ const d=String(a.start).slice(0,10); if(d>=since&&d<=today&&+a.km>0) logs.push({date:d, km:+a.km, sec:+(a.moveSec||a.sec)||0}); });
+  P.weeks.forEach(w=>w.days.forEach(d=>{ if(d.done && d.date>=since && d.date<=today && !(gm&&d.garminId)){ const km=+d.actKm||0; if(km>0) logs.push({date:d.date, km, sec:durSec_(d)}); } }));
+  if(!gm) (P.extra||[]).forEach(x=>{ if(x.date>=since && x.date<=today && +x.km>0) logs.push({date:x.date, km:+x.km, sec:durSec_(x)}); });
   logs.forEach(l=>{ const m=mon(new Date(l.date)); wk[m]=(wk[m]||0)+l.km; });
   const thisMon=mon(t), mons=[...Array(8)].map((_,i)=>ymd(addD(new Date(thisMon),-7*(8-i)))), w8=mons.map(m=>wk[m]||0), w4=w8.slice(4);
   const timed=logs.filter(l=>l.sec>0), pace=timed.length?timed.reduce((a,l)=>a+l.sec,0)/timed.reduce((a,l)=>a+l.km,0):0;
   // 완료 기록이 거의 없으면(2주 미만) 계획 만들 때 넣은 '한 달 평균 거리'로 대신
-  const fb=Math.round((+P.monthlyKm||0)*12/52*10)/10, few=logs.length<4;
-  return {w4, w4avg:few?fb:w4.reduce((a,b)=>a+b,0)/4, w4max:few?fb:Math.max(0,...w4), w8avg:few?fb:w8.reduce((a,b)=>a+b,0)/8, pace8:few?0:pace, longest:Math.max(0,...logs.map(l=>l.km)), n:logs.length, src:few?'입력한 한 달 거리':'최근 4주 완료 기록'}; }
+  const fb=Math.round((+P.monthlyKm||0)*12/52*10)/10, few=logs.length<4, gsrc=gm?'가민 러닝 기록':'완료 기록';
+  return {w4, w4avg:few?fb:w4.reduce((a,b)=>a+b,0)/4, w4max:few?fb:Math.max(0,...w4), w8avg:few?fb:w8.reduce((a,b)=>a+b,0)/8, pace8:few?0:pace, longest:Math.max(0,...logs.map(l=>l.km)), n:logs.length, src:few?'입력한 한 달 거리':'최근 4주 '+gsrc}; }
 function ccBaseRace(){ const r=P.recs||{}; const h=r.rHalf&&r.rHalf.sec?{km:21.0975,sec:+r.rHalf.sec,lab:'하프',date:r.rHalf.date}:null, t=r.r10&&r.r10.sec?{km:10,sec:+r.r10.sec,lab:'10K',date:r.r10.date}:null; return {main:h||t, h, t}; }
 const ccRiegel=(b,D,k)=>b.sec*Math.pow(D/b.km,k);
 function ccVickers(b,km){ const v=42195/ccRiegel(b,42.195,1.07); return 42195/(0.16018617+0.83076202*v+0.06423826*(km/CC_MI/10)); }
@@ -9060,7 +9077,7 @@ function ccChart(sp,mp){ const H=170,x=k=>34+k/42.195*292,lo=Math.min(...sp.map(
     <text x="36" y="${H-2}" font-size="10" fill="#1E6FD9">━ 구간 페이스</text><text x="120" y="${H-2}" font-size="10" fill="#1B2A41">┄ 목표 평균 ${fmtP(mp)}/km</text></svg>`; }
 
 // ---- 화면 ----
-function ccRender(){ if(!P || !$('ccStage')) return; const C=cc_(); if(!ccOpen(C.step)) C.step=1; { const u=$('aiUndoBox'); if(u) u.innerHTML=aiPlanUndoHtml_(); }
+function ccRender(){ if(!P || !$('ccStage')) return; ccGmFetch(); const C=cc_(); if(!ccOpen(C.step)) C.step=1; { const u=$('aiUndoBox'); if(u) u.innerHTML=aiPlanUndoHtml_(); }
   const any=C.s1.an, n=[1,2,3,4].filter(ccDone).length;
   $('ccHist').innerHTML = any ? `<div class="cc-hist"><b>${C.at?ccWhen(C.at):''} 종합 분석 이력</b>이 있어요 (${n}/4단계 완료). 이어서 고칠 단계를 아래에서 바로 골라요.<div><button type="button" id="ccRestart">처음부터 다시</button></div></div>` : '';
   $('ccSteps').innerHTML=CC_STEPN.map((nm,i)=>{ const k=i+1, st=ccStale(k), dn=ccDone(k), cls=[C.step===k?'cur':'',dn?'done':'',st?'stale':''].join(' ');
@@ -9106,7 +9123,7 @@ function ccStage1(){ const C=cc_(), s=C.s1, a=s.an, g=s.goal||P.goalSec, D=P.tar
 function ccCalcBasis(o){ const L=o.L, b=o.base; return `<details class="cc-cb"><summary>계산 기준 보기</summary>
   <p><b>① 리겔 공식 (스피드 상한)</b><br>T₂ = T₁ × (D₂/D₁)<sup>1.06</sup>. ${b.lab} ${fmtT(b.sec)} → <b>${fmtT(o.rie)}</b>. 세계기록 기반이라 일반 러너의 풀코스는 실제보다 빠르게 나와요 (일반 러너 절반에게 10분 이상 빠름, Vickers & Vertosick 2016).</p>
   ${o.vNow?`<p><b>② 마일리지 보정 예측 (Vickers & Vertosick 2016, Model 1)</b><br>v = 42,195m ÷ 리겔(지수 1.07) 기록<br>예상 속도(m/s) = 0.16018617 + 0.83076202 × v + 0.06423826 × (주간 마일 ÷ 10)<br>지금 ${L.w4avg.toFixed(1)}km/주(${L.src}) → <b>${fmtT(o.vNow)}</b> · 계획 최고 ${o.pk.km}km/주(${o.pk.src}) → <b>${fmtT(o.vPk)}</b><br>일반 러너 2,303명 데이터로 만들었고, 검증에서 오차 가운데값이 리겔 −10분 → −1분 47초로 줄었어요.</p>`:''}
-  ${o.tan?`<p><b>③ 훈련 기록 기반 예측 (Tanda 2011)</b><br>마라톤 페이스(초/km) = 17.1 + 140 × e<sup>−0.0053×K</sup> + 0.55 × P (K: 최근 8주 평균 주간 거리, P: 평균 훈련 페이스)<br>K ${L.w8avg.toFixed(1)}km · P ${fmtP(L.pace8)}/km (최근 8주 완료 기록) → <b>${fmtT(o.tan)}</b><br>2:47~3:36 기록대에서 오차 약 5.4분. 조깅 위주로 천천히 훈련하면 느리게 나와요.</p>`:''}
+  ${o.tan?`<p><b>③ 훈련 기록 기반 예측 (Tanda 2011)</b><br>마라톤 페이스(초/km) = 17.1 + 140 × e<sup>−0.0053×K</sup> + 0.55 × P (K: 최근 8주 평균 주간 거리, P: 평균 훈련 페이스)<br>K ${L.w8avg.toFixed(1)}km · P ${fmtP(L.pace8)}/km (최근 8주 ${L.src.replace('최근 4주 ','')}) → <b>${fmtT(o.tan)}</b><br>2:47~3:36 기록대에서 오차 약 5.4분. 조깅 위주로 천천히 훈련하면 느리게 나와요.</p>`:''}
   <p><b>④ 개인 지수 리겔 (Blythe & Király 2016)</b><br>${o.ind?`10K와 하프 기록으로 구한 내 지수 ${o.indK.toFixed(3)} → <b>${fmtT(o.ind)}</b>.`:'거리가 다른 대회 기록이 2개 이상(10K와 하프)이면 내 기록끼리로 지수를 구해 더 정확해져요. 지금은 기록이 하나라 쓰지 않았어요.'}</p>
   <p><b>추천 목표 정하는 법</b><br>${o.vNow?'C(안정) = 지금 마일리지 예측 · B(추천) = 계획 최고 마일리지 예측 · A(도전) = 리겔과 B의 중간':'A(도전) = 리겔 · B(추천) = 리겔 +3% · C(안정) = 리겔 +6% (풀코스가 아니라 마일리지 보정은 쓰지 않아요)'}<br>난이도: A보다 빠르면 매우 도전적, A~B 도전적, B~C 적정, C보다 느리면 여유</p>
   <p class="hint">모든 공식은 평균적인 러너 기준이라 개인 오차가 있어요 (Vickers 모델도 약 15분). 날씨·코스·풀코스 경험은 반영하지 않아요.</p></details>`; }
@@ -9290,9 +9307,11 @@ const WT_={W:['워밍업','#9DB4C8'],E:['조깅','#5C8C6A'],L:['LSD','#2B5C8F'],
 function exSteps_(st){ const out=[]; (st||[]).forEach(x=>{ if(x.rep) for(let i=0;i<x.rep;i++) out.push(...exSteps_(x.steps)); else out.push(x); }); return out; }
 function exLaps_(det, plan){ const L=(det&&det.laps||[]).filter(l=>l[0]>=50&&l[1]>0); if(L.length<2) return null; const z=zones();
   const ps=exSteps_(plan&&plan.steps).map(x=>x.p||'E'), useP=ps.length&&Math.abs(ps.length-L.length)<=1;
+  const pcs=L.map(l=>l[1]/(l[0]/1000)), flat=Math.max(...pcs)-Math.min(...pcs)<25;
   let ni={};
   return L.map((l,i)=>{ const km=l[0]/1000, pace=l[1]/km; let t;
     if(useP) t=i===L.length-1?ps[ps.length-1]:ps[Math.min(i,ps.length-1)];   // 개수가 하나 다르면 마지막 랩은 마지막 단계(쿨다운)로
+    else if(flat) t=plan&&plan.type==='long'||km>=4&&L.length<=3?'L':'E';   // 조깅·롱런 (1km 자동 랩)
     else t=i===0&&pace>z.easy-15?'W':i===L.length-1&&pace>z.easy-15?'C':pace<=z.interval+8&&km<=2.5?'I':pace<=z.tempo+6?'T':pace<=z.mp+5?'M':km<=0.6&&pace>z.easy?'R':km>=4&&pace<=z.lsd+20?'L':'E';
     return {t, km, sec:l[1], pace, hr:l[2]||0}; }).map((x,i,arr)=>x).reduce((arr,x,i,src)=>{ arr.push(x); if(i===src.length-1){
       // 회복 랩 사이 반복 구간은 한 종류로 (마지막 반복이 처져도 인터벌로)
@@ -9300,8 +9319,9 @@ function exLaps_(det, plan){ const L=(det&&det.laps||[]).filter(l=>l[0]>=50&&l[1
       arr.forEach(y=>{ const tg=y.t==='I'?z.interval:y.t==='T'?z.tempo:y.t==='M'?z.mp:y.t==='L'?z.lsd:y.t==='E'?z.easy:null, tol=y.t==='M'?3:y.t==='L'||y.t==='E'?12:5; ni[y.t]=(ni[y.t]||0)+1; Object.assign(y,{n:ni[y.t], tgt:tg, ok:tg?Math.abs(y.pace-tg)<=tol:true}); }); } return arr; },[]); }
 function exTodayHtml_(act, plan){ const det=act.detail||{}, st=exLaps_(det, plan);
   const head=`<div class="cc-kv"><div><b class="mono">${(+act.km).toFixed(1)}km</b><span>거리${plan&&plan.km?` (계획 ${plan.km}km)`:''}</span></div><div><b class="mono">${fmtT(act.moveSec||act.sec)}</b><span>시간</span></div><div><b class="mono">${act.hr||'-'}</b><span>평균 심박</span></div></div>`;
-  if(!st){ const sp=det.splits||[]; if(!sp.length) return head; const mx=Math.max(...sp.map(s=>s[0])), mn=Math.min(...sp.map(s=>s[0])), hb=hrBounds_(P), zz=hb&&hrZones_(det.hist,hb.b), zc=['#9DB4C8','#5C8C6A','#E0B341','#E8890C','#E5484D'];
+  if(!st){ const sp=det.splits||[]; if(!sp.length) return head+'<div class="hint" style="margin:6px 0">가민 상세 기록(구간·심박)이 아직 안 들어왔어요. 보통 러닝을 동기화하고 몇 분 뒤 들어와요. 들어오면 랩·구간별로 보여줘요.</div>'; const mx=Math.max(...sp.map(s=>s[0])), mn=Math.min(...sp.map(s=>s[0])), hb=hrBounds_(P), zz=hb&&hrZones_(det.hist,hb.b), zc=['#9DB4C8','#5C8C6A','#E0B341','#E8890C','#E5484D'];
     return head+`<h4>1km 구간</h4><div class="cc-mix">${sp.map((s,i)=>`<div><span>${i+1}km</span><span class="t"><i style="width:${30+(mx-s[0])/(mx-mn||1)*70}%;background:#2B5C8F"></i></span><span class="v mono">${fmtP(s[0])} · ${s[1]||'-'}</span></div>`).join('')}</div>
+      <div class="hint">${det.laps===undefined?'랩 정보가 없는 기록이라 1km 구간으로 보여줘요. 서버 업데이트 뒤 들어온 러닝부터 랩별로 나와요.':'랩이 하나뿐이라 1km 구간으로 보여줘요.'}</div>
       ${zz?`<h4>심박 구간</h4><div class="cc-zbar">${zz.map((v,i)=>v?`<i style="width:${v}%;background:${zc[i]}"></i>`:'').join('')}</div><div class="hint">${zz.map((v,i)=>`Z${i+1} ${v}%`).join(' · ')}</div>`:''}`; }
   const types=[...new Set(st.map(x=>x.t))], mainT=['I','T','M'].find(t=>types.includes(t))||(types.includes('L')?'L':'E'), main=st.filter(x=>x.t===mainT), hit=main.filter(x=>x.ok).length, avg=a=>a.reduce((s,x)=>s+x.sec,0)/a.reduce((s,x)=>s+x.km,0);
   const lines=[]; types.forEach(t=>{ const a=st.filter(x=>x.t===t), av=avg(a), f=Math.min(...a.map(x=>x.pace)), sl=Math.max(...a.map(x=>x.pace)), h0=a[0].hr, h1=a[a.length-1].hr;
@@ -9317,15 +9337,16 @@ function exTodayHtml_(act, plan){ const det=act.detail||{}, st=exLaps_(det, plan
    ${main.length>1?`<h4>${WT_[mainT][0]} 구간 페이스</h4><div class="cc-mix">${main.map(x=>`<div><span>${x.n}</span><span class="t"><i style="width:${40+(ms-x.pace)/(ms-mf||1)*60}%;background:${WT_[mainT][1]};opacity:${x.ok?1:.5}"></i></span><span class="v mono">${fmtP(x.pace)} · ${x.hr||'-'}</span></div>`).join('')}</div>`:''}
    <h4>구간별 분석</h4><ul class="cc-l">${lines.map(x=>`<li>${x}</li>`).join('')}</ul>
    <div class="hint">${plan&&plan.steps&&exSteps_(plan.steps).length&&Math.abs(exSteps_(plan.steps).length-st.length)<=1?'계획한 워크아웃 단계 순서대로 랩을 맞췄어요':'랩의 페이스로 구간 종류를 추정했어요'} · 워치 랩 기준</div>`; }
-let EX_TODAY_={day:'',html:''};
+let EX_TODAY_={day:'',html:'',act:null,plan:null};
 async function renderExecToday_(force){ const box=$('execToday'); if(!box) return; if(execDays!==0||!(state.garmin||[]).includes(ME)){ box.innerHTML=''; return; }
-  const today=ymd(TODAY); if(!force&&EX_TODAY_.day===today&&EX_TODAY_.html){ box.innerHTML=EX_TODAY_.html; return; }
+  const today=ymd(TODAY); if(!force&&EX_TODAY_.day===today&&EX_TODAY_.html&&Date.now()-(EX_TODAY_.at||0)<120000){ box.innerHTML=EX_TODAY_.html; return; }
   box.innerHTML='<div class="hint" style="margin:8px 0">오늘 가민 기록을 불러오는 중…</div>';
   const r=await apiPost('garminActivities',{name:ME, limit:10}).catch(()=>null);
   const acts=(r&&r.ok?r.activities:[]).filter(a=>/run|러닝|달리/i.test(String(a.type)+' '+String(a.name))&&String(a.start).slice(0,10)===today).sort((a,b)=>a.start<b.start?1:-1);
-  if(!acts.length){ box.innerHTML='<div class="hint" style="margin:8px 0">오늘 가민 러닝 기록이 아직 없어요.</div>'; return; }
   let plan=null; P.weeks.forEach(w=>w.days.forEach(d=>{ if(d.date===today&&d.type!=='rest'&&d.type!=='none') plan=d; }));
-  EX_TODAY_={day:today, html:`<div class="cc-today"><h4 style="margin-top:6px">오늘 러닝 · ${esc(acts[0].name||'러닝')}</h4>${exTodayHtml_(acts[0], plan)}</div>`}; box.innerHTML=EX_TODAY_.html; }
+  if(!acts.length){ EX_TODAY_={day:'',html:'',act:null,plan}; box.innerHTML='<div class="hint" style="margin:8px 0">오늘 가민 러닝 기록이 아직 없어요.</div>'; return; }
+  plan=null; P.weeks.forEach(w=>w.days.forEach(d=>{ if(d.date===today&&d.type!=='rest'&&d.type!=='none') plan=d; }));
+  EX_TODAY_={day:today, at:Date.now(), act:acts[0], plan, html:`<div class="cc-today"><h4 style="margin-top:6px">오늘 러닝 · ${esc(acts[0].name||'러닝')}</h4>${exTodayHtml_(acts[0], plan)}</div>`}; box.innerHTML=EX_TODAY_.html; }
 
 function renderAiOut(){ renderAiRes_('total'); }
 // AI가 짠 일정 정리·검사 (날짜 범위, 종류, 거리 상한)
