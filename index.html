@@ -9040,13 +9040,15 @@ function ccGmFetch(){ if(CC_GM_.busy||!(state.garmin||[]).includes(ME)||Date.now
 function ccLoad(){ const t=TODAY, mon=d=>ymd(addD(new Date(d),-((new Date(d).getDay()+6)%7))), wk={}, logs=[];
   const since=ymd(addD(new Date(t),-56)), today=ymd(t), gm=CC_GM_.acts;
   if(gm) gm.forEach(a=>{ const d=String(a.start).slice(0,10); if(d>=since&&d<=today&&+a.km>0) logs.push({date:d, km:+a.km, sec:+(a.moveSec||a.sec)||0}); });
-  P.weeks.forEach(w=>w.days.forEach(d=>{ if(d.done && d.date>=since && d.date<=today && !(gm&&d.garminId)){ const km=+d.actKm||0; if(km>0) logs.push({date:d.date, km, sec:durSec_(d)}); } }));
-  if(!gm) (P.extra||[]).forEach(x=>{ if(x.date>=since && x.date<=today && +x.km>0) logs.push({date:x.date, km:+x.km, sec:durSec_(x)}); });
+  // 가민 기록 + 직접 입력한 완료 기록(가민 연결 전 포함). 같은 날 가민 기록이 있으면 그날 직접 입력은 겹치므로 뺌
+  const gmDays=new Set(logs.map(l=>l.date));
+  P.weeks.forEach(w=>w.days.forEach(d=>{ if(d.done && d.date>=since && d.date<=today && !(gm&&(d.garminId||gmDays.has(d.date)))){ const km=+d.actKm||0; if(km>0) logs.push({date:d.date, km, sec:durSec_(d)}); } }));
+  (P.extra||[]).forEach(x=>{ if(x.date>=since && x.date<=today && +x.km>0 && !(gm&&(x.garminId||gmDays.has(x.date)))) logs.push({date:x.date, km:+x.km, sec:durSec_(x)}); });
   logs.forEach(l=>{ const m=mon(new Date(l.date)); wk[m]=(wk[m]||0)+l.km; });
   const thisMon=mon(t), mons=[...Array(8)].map((_,i)=>ymd(addD(new Date(thisMon),-7*(8-i)))), w8=mons.map(m=>wk[m]||0), w4=w8.slice(4);
   const timed=logs.filter(l=>l.sec>0), pace=timed.length?timed.reduce((a,l)=>a+l.sec,0)/timed.reduce((a,l)=>a+l.km,0):0;
   // 완료 기록이 거의 없으면(2주 미만) 계획 만들 때 넣은 '한 달 평균 거리'로 대신
-  const fb=Math.round((+P.monthlyKm||0)*12/52*10)/10, few=logs.length<4, gsrc=gm?'가민 러닝 기록':'완료 기록';
+  const fb=Math.round((+P.monthlyKm||0)*12/52*10)/10, few=logs.length<4, gsrc=gm?'가민 기록 + 직접 입력':'완료 기록';
   return {w4, w4avg:few?fb:w4.reduce((a,b)=>a+b,0)/4, w4max:few?fb:Math.max(0,...w4), w8avg:few?fb:w8.reduce((a,b)=>a+b,0)/8, pace8:few?0:pace, longest:Math.max(0,...logs.map(l=>l.km)), n:logs.length, src:few?'입력한 한 달 거리':'최근 4주 '+gsrc}; }
 function ccBaseRace(){ const r=P.recs||{}; const h=r.rHalf&&r.rHalf.sec?{km:21.0975,sec:+r.rHalf.sec,lab:'하프',date:r.rHalf.date}:null, t=r.r10&&r.r10.sec?{km:10,sec:+r.r10.sec,lab:'10K',date:r.r10.date}:null; return {main:h||t, h, t}; }
 const ccRiegel=(b,D,k)=>b.sec*Math.pow(D/b.km,k);
