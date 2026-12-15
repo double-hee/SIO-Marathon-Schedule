@@ -340,6 +340,14 @@
   .cc-goal input{flex:1; min-width:0; width:100%; text-align:center; font-weight:800; font-size:22px; border:1px solid #E8E2D8; border-radius:12px; padding:8px; min-height:48px; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none}
   .cc-goal input::placeholder, .ccw::placeholder{color:#C9C2B6}
   .cc-goal button{border:1px solid #E8E2D8; background:#fff; border-radius:10px; min-width:52px; min-height:48px; font:inherit; font-weight:700; font-size:13px}
+.lg-row{cursor:pointer} .lg-row:active td{background:#F5F1EA}
+  .rd-head{display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:13.5px; color:var(--sub); margin-bottom:6px} .rd-head b{color:var(--ink); font-size:16px}
+  .rd-desc{white-space:pre-line; font-size:14px; line-height:1.6; background:#FAF8F4; border-radius:10px; padding:10px 12px}
+  .rd-act{border:1px solid #E8E2D8; border-radius:12px; margin-top:12px} .rd-act summary{padding:11px 12px; font-size:14px; cursor:pointer; min-height:44px} .rd-act>div{padding:0 12px 12px}
+  .rd-tiles{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:8px 0} .rd-tiles div{background:#FAF8F4; border-radius:10px; padding:8px; text-align:center} .rd-tiles span{display:block; font-size:11.5px; color:var(--sub)} .rd-tiles b{display:block; font-size:17px} .rd-tiles small{font-size:10.5px; color:var(--sub)}
+  .rd-sp{display:flex; flex-wrap:wrap; gap:4px; margin-top:6px} .rd-sp span{font-family:var(--f-mono); font-size:11.5px; background:#F4F1EC; border-radius:7px; padding:3px 6px} .rd-sp span.b{background:#E3EEFB; color:#1E6FD9; font-weight:700} .rd-sp em{font-style:normal; color:var(--faint); margin-right:4px} .rd-sp small{color:#E5484D; margin-left:4px}
+  .rd-z{display:flex; flex-wrap:wrap; gap:10px; font-size:12px; color:var(--sub)} .rd-z i{display:inline-block; width:9px; height:9px; border-radius:2px; margin-right:4px}
+  .rd-diff td.ok{color:var(--green); font-weight:700} .rd-diff td.off{color:#B8651B; font-weight:700} .cc-t td.up{color:var(--green)} .cc-t td.dn{color:#B8651B}
   .cc-leg{display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--sub); margin:2px 0 4px} .cc-leg i{display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:middle}
   .cc-tot{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:8px 0 4px} .cc-tot div{background:#F1F4F9; border-radius:12px; padding:10px 12px} .cc-tot span{display:block; font-size:12px; color:var(--sub)} .cc-tot b{font-size:24px; font-weight:800} .cc-tot em{font-style:normal; font-size:12.5px; font-weight:700; color:#1E6FD9; margin-left:6px}
   .cc-mbar>div{margin:10px 0} .cc-mbar .rl{display:flex; justify-content:space-between; font-size:13.5px} .cc-mbar .rt{background:#E6EAF0; border-radius:7px; height:14px; margin-top:4px; overflow:hidden} .cc-mbar .rt i{display:block; height:100%; border-radius:7px}
@@ -8593,7 +8601,7 @@ function renderWeeks(){
       <div class="wbar"><i style="width:${plan?Math.min(100,done/plan*100):0}%"></i></div>
       ${open?`<div class="daylist">${(()=>{ const pd=wi===cw?w.days.filter(d=>d.type!=='none'&&d.date<t):[]; if(!pd.length) return ''; const ses=pd.filter(d=>d.type!=='rest'), dn=ses.filter(d=>d.done).length;
           return `<button type="button" class="past-days" id="pastDays" aria-expanded="${showPastDays}">지난 날 ${pd.length}일 ${showPastDays?'접기':'보기'} <span>완료 ${dn}/${ses.length}회</span></button>`; })()}${w.days.filter(d=>d.type!=='none' && (showPastDays || wi!==cw || d.date>=t)).map((d,_)=>{ const di=w.days.indexOf(d), dt=new Date(d.date);
-        return `<div class="day ${d.type}${d.done?' done':''}${d.date===t?' today':''}"><div class="dt"><b>${DOW[dow0(dt)]}</b>${mdd(dt)}</div><div style="min-width:0"><div class="tt">${d.type!=='rest'?`<span class="tag ${d.type}">${{easy:'조깅',point:'포인트',long:'롱런',race:'대회'}[d.type]}</span>`:''}${esc(d.title)}</div><div class="ds">${esc(withKmh(paceTok_(d.desc)))}${d.done&&d.actKm?` · <b style="color:var(--green)">${d.actKm}km${durSec_(d)?` ${fmtDur_(durSec_(d))}`:''}</b>`:''}</div></div>
+        return `<div class="day ${d.type}${d.done?' done':''}${d.date===t?' today':''}"><div class="dt dmain" data-w="${wi}" data-d="${di}"><b>${DOW[dow0(dt)]}</b>${mdd(dt)}</div><div class="dmain" data-w="${wi}" data-d="${di}" style="min-width:0;cursor:pointer"><div class="tt">${d.type!=='rest'?`<span class="tag ${d.type}">${{easy:'조깅',point:'포인트',long:'롱런',race:'대회'}[d.type]}</span>`:''}${esc(d.title)}</div><div class="ds">${esc(withKmh(paceTok_(d.desc)))}${d.done&&d.actKm?` · <b style="color:var(--green)">${d.actKm}km${durSec_(d)?` ${fmtDur_(durSec_(d))}`:''}</b>`:''}</div></div>
           <div class="dact">${d.type!=='rest'?`<button type="button" class="ck${d.done?' on':''}" data-w="${wi}" data-d="${di}" aria-label="완료 표시">✓</button>`:''}${d.type!=='race'?`<button type="button" class="ed" data-w="${wi}" data-d="${di}" aria-label="고치기">✎</button>`:''}</div></div>`; }).join('')}
         ${gmOn && w.days.some(d=>d.date>=t && gmSendable_(d) && !d.done) ? `<button type="button" class="gm-send" data-gw="${wi}">⌚ 이 주 훈련 워치로 보내기${w.days.some(d=>d.gmSent)?' · 보냄':''}</button>`:''}</div>`:''}</div>`; }).join('');
 }
@@ -8603,7 +8611,8 @@ $('weeks').onclick=e=>{
   const h=e.target.closest('.week-h'); if(h){ const i=+h.dataset.w; openWeeks.has(i)?openWeeks.delete(i):openWeeks.add(i); renderWeeks(); return; }
   const gs=e.target.closest('.gm-send'); if(gs){ sendWeekToGarmin_(+gs.dataset.gw, gs); return; }
   const ck=e.target.closest('.ck'); if(ck){ openDone(+ck.dataset.w,+ck.dataset.d); return; }   // 완료한 날도 창을 열어 입력한 기록을 보여주고 고치거나 취소
-  const ed=e.target.closest('.ed'); if(ed) openEdit(+ed.dataset.w,+ed.dataset.d);
+  const ed=e.target.closest('.ed'); if(ed){ openEdit(+ed.dataset.w,+ed.dataset.d); return; }
+  const dm=e.target.closest('.dmain'); if(dm) openDayDetail(+dm.dataset.w,+dm.dataset.d);   // 날짜 누르면 계획 상세 + 실시 변동
 };
 $('toNow').onclick=()=>{ const i=curWeekIdx(); openWeeks.add(i); renderWeeks(); const el=$('wk'+i)||$('pastTg'); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); };
 
@@ -8703,6 +8712,7 @@ function gmBarClick_(e){ { const g=e.target.closest('[data-gm]'); if(!g) return;
     else if(g.dataset.gm==='back'){ g.disabled=true; apiPost('garminBackfill',{name:state.user, days:30}).then(r=>{ g.disabled=false;
       if(r&&r.ok){ toast('⌚ 가민에 지난 30일 기록을 요청했어요. 몇 분 뒤 [지금 동기화]를 눌러 주세요'); try{ localStorage.removeItem('sio-garmin-last'); }catch(e){} }
       else alert(r&&r.error||'요청하지 못했어요'); }); } } }
+$('logList').addEventListener('click',e=>{ const r=e.target.closest('.lg-row'); if(r&&P) openRunDetail(r.dataset.date, r.dataset.title); });   // 날짜 누르면 실시 상세
 function renderLog(){
   let plan=0, act=0, ses=0, done=0, min=0, minKm=0; const rows=[], bars=[];
   const extra=Array.isArray(P.extra)?P.extra:[];
@@ -8715,7 +8725,7 @@ function renderLog(){
   $('logTiles').innerHTML=[['계획 거리',plan.toFixed(0),'km'],['실제 거리',act.toFixed(1),'km'],['이행률',ses?Math.round(done/ses*100):0,`% · ${done}/${ses}`],['평균 페이스',minKm?fmtP(min*60/minKm):'—',minKm?`/km · 시속 ${kmh(min*60/minKm)}`:'']].map(([k,v,u])=>`<div class="tile"><div class="k">${k}</div><div class="v">${v}<small> ${u}</small></div></div>`).join('');
   const mx=Math.max(10,...bars.map(b=>Math.max(b.wp,b.wa)));
   $('logBars').innerHTML=bars.map(b=>`<div class="bar-r"><b>${b.no}주</b><div class="bar"><i class="p" style="width:${b.wp/mx*100}%"></i><i class="a" style="width:${b.wa/mx*100}%"></i></div><span>${b.wa.toFixed(1)}/${b.wp.toFixed(0)}km</span></div>`).join('');
-  $('logList').innerHTML=rows.length?`<table class="sp"><thead><tr><th>날짜</th><th>훈련</th><th>거리</th><th>페이스</th></tr></thead><tbody>${rows.reverse().map(({d,k})=>`<tr><td class="m">${mdd(new Date(d.date))}</td><td>${esc(d.title)}${d.note?`<div class="tip" style="font-size:11px;color:var(--sub)">${esc(d.note)}</div>`:''}</td><td class="m">${k}km</td><td class="m">${durSec_(d)&&k?`${fmtP(durSec_(d)/k)}<div class="kh">${kmh(durSec_(d)/k)}</div>`:'—'}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">주간 계획에서 ✓ 를 누르면 여기에 쌓여요</div>';
+  $('logList').innerHTML=rows.length?`<table class="sp"><thead><tr><th>날짜</th><th>훈련</th><th>거리</th><th>페이스</th></tr></thead><tbody>${rows.reverse().map(({d,k})=>`<tr class="lg-row" data-date="${d.date}" data-title="${esc(d.title)}"><td class="m">${mdd(new Date(d.date))}</td><td>${esc(d.title)}${d.note?`<div class="tip" style="font-size:11px;color:var(--sub)">${esc(d.note)}</div>`:''}</td><td class="m">${k}km</td><td class="m">${durSec_(d)&&k?`${fmtP(durSec_(d)/k)}<div class="kh">${kmh(durSec_(d)/k)}</div>`:'—'}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">주간 계획에서 ✓ 를 누르면 여기에 쌓여요</div>';
 }
 
 // ===================== 제미나이 (회원 각자 키, 이 기기에만 저장) =====================
@@ -9381,6 +9391,81 @@ function exTodayHtml_(act, plan){ const det=act.detail||{}, st=exLaps_(det, plan
    ${main.length>1?`<h4>${WT_[mainT][0]} 구간 페이스</h4><div class="cc-mix">${main.map(x=>`<div><span>${x.n}</span><span class="t"><i style="width:${40+(ms-x.pace)/(ms-mf||1)*60}%;background:${WT_[mainT][1]};opacity:${x.ok?1:.5}"></i></span><span class="v mono">${fmtP(x.pace)} · ${x.hr||'-'}</span></div>`).join('')}</div>`:''}
    <h4>구간별 분석</h4><ul class="cc-l">${lines.map(x=>`<li>${x}</li>`).join('')}</ul>
    <div class="hint">${plan&&plan.steps&&exSteps_(plan.steps).length&&Math.abs(exSteps_(plan.steps).length-st.length)<=1?'계획한 워크아웃 단계 순서대로 랩을 맞췄어요':'랩의 페이스로 구간 종류를 추정했어요'} · 워치 랩 기준</div>`; }
+// ===== 날짜 상세: 주간 계획(계획 + 실시 변동) · 훈련 일지(실시 상세 — km 스플릿·심박·랩 그래프) =====
+let RD_GM_={at:0, acts:null};
+async function rdActs_(){ if(!(state.garmin||[]).includes(ME)) return []; if(RD_GM_.acts&&Date.now()-RD_GM_.at<120000) return RD_GM_.acts;
+  const r=await apiPost('garminActivities',{name:ME, limit:100}).catch(()=>null); RD_GM_={at:Date.now(), acts:r&&r.ok?(r.activities||[]).filter(a=>/run|러닝|달리/i.test(String(a.type)+' '+String(a.name))):[]}; return RD_GM_.acts; }
+function rdFind_(acts, d){ const ids=String(d&&d.garminId||'').split(',').filter(Boolean), date=String(d&&d.date||'');
+  const L=ids.length?acts.filter(a=>ids.includes(String(a.id))):acts.filter(a=>String(a.start).slice(0,10)===date);
+  return L.sort((a,b)=>(+b.km||0)-(+a.km||0))[0]||null; }   // 같은 날 여러 번이면 가장 긴 러닝
+const RD_P_={W:'easy',E:'easy',L:'lsd',M:'mp',T:'tempo',I:'interval',R:'recov',C:'easy'};
+function rdTarget_(d){ const z=zones(), t=String(d&&d.title||''); if(!d||d.type==='rest') return null;
+  if(d.type==='long') return {p:z.lsd, lab:'LSD'}; if(d.type==='easy') return {p:/회복/.test(t)?z.recov:z.easy, lab:/회복/.test(t)?'회복 조깅':'조깅'};
+  if(d.type==='race') return {p:P.goalSec/P.target.dist, lab:'대회'}; return /인터벌/.test(t)?{p:z.interval, lab:'인터벌'}:/템포|역치/.test(t)?{p:z.tempo, lab:'템포'}:{p:z.mp, lab:'MP'}; }
+// 계획한 워치 단계를 막대로
+function rdStepsHtml_(d){ const st=exSteps_(d&&d.steps); if(!st.length) return ''; const z=zones();
+  const rows=st.map(x=>{ const t=WT_[x.p]?x.p:'E', pc=z[RD_P_[t]]||z.easy, sec=x.sec||(x.km||0)*pc; return {t, sec, km:x.km, s:x.sec, pc}; }).filter(x=>x.sec>0);
+  const grp=[]; rows.forEach(x=>{ const g=grp[grp.length-1]; if(g&&g.t===x.t&&g.km===x.km&&g.s===x.s&&!['I','R','T','M'].includes(x.t)) { g.n++; } else grp.push({...x,n:1}); });
+  return `<h4>워크아웃 단계</h4><div class="cc-wbar">${rows.map(x=>`<i style="flex:${x.sec};background:${WT_[x.t][1]}"></i>`).join('')}</div>
+   <div class="cc-wleg">${[...new Set(rows.map(x=>x.t))].map(t=>`<span><i style="background:${WT_[t][1]}"></i>${WT_[t][0]}</span>`).join('')}</div>
+   <div class="hint" style="margin-top:4px">⌚ ${esc(aiStepsTxt_(d.steps))}</div>`; }
+// km 스플릿: 막대 = 페이스(빠를수록 김), 빨간 선 = 심박
+function rdSplitChart_(sp, tgt){ const n=sp.length; if(!n) return ''; const W=340, H=190, L=30, R=28, T=14, B=22, gw=(W-L-R)/n, bw=Math.max(3,gw*0.68);
+  const ps=sp.map(x=>x[0]), lo=Math.min(...ps, tgt||1e9)-8, hi=Math.max(...ps, tgt||0)+8, y=v=>T+(v-lo)/(hi-lo)*(H-T-B);   // 위가 빠름
+  const hrs=sp.map(x=>x[1]).filter(Boolean), hlo=hrs.length?Math.min(...hrs)-5:0, hhi=hrs.length?Math.max(...hrs)+5:1, yh=v=>T+(1-(v-hlo)/(hhi-hlo))*(H-T-B);
+  const best=Math.min(...ps), step=n>16?Math.ceil(n/12):1;
+  return `<div class="cc-leg"><span><i style="background:#2B5C8F"></i>km 페이스</span>${hrs.length?'<span><i style="background:#E5484D;height:3px;border-radius:2px"></i>심박</span>':''}${tgt?`<span><i style="background:#1B2A41;height:2px"></i>목표 ${fmtP(tgt)}</span>`:''}</div>
+  <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="km 스플릿">
+   ${[lo+8,(lo+hi)/2,hi-8].map(v=>`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#EEE9E1"/><text x="${L-4}" y="${y(v)+3}" font-size="9" text-anchor="end" fill="#8A8277">${fmtP(v)}</text>`).join('')}
+   ${sp.map((x,i)=>{ const cx=L+gw*i+gw/2; return `<rect x="${(cx-bw/2).toFixed(1)}" y="${y(x[0]).toFixed(1)}" width="${bw.toFixed(1)}" height="${(H-B-y(x[0])).toFixed(1)}" rx="2" fill="${x[0]===best?'#1E6FD9':'#2B5C8F'}" opacity="${x[0]===best?1:.82}"/>${i%step===0?`<text x="${cx.toFixed(1)}" y="${H-8}" font-size="8.5" text-anchor="middle" fill="#8A8277">${i+1}</text>`:''}`; }).join('')}
+   ${tgt?`<line x1="${L}" x2="${W-R}" y1="${y(tgt)}" y2="${y(tgt)}" stroke="#1B2A41" stroke-dasharray="4 3"/>`:''}
+   ${hrs.length?`<polyline points="${sp.map((x,i)=>x[1]?`${(L+gw*i+gw/2).toFixed(1)},${yh(x[1]).toFixed(1)}`:'').filter(Boolean).join(' ')}" fill="none" stroke="#E5484D" stroke-width="1.8"/><text x="${W-R+3}" y="${yh(hhi-5)+3}" font-size="9" fill="#E5484D">${hhi-5}</text><text x="${W-R+3}" y="${yh(hlo+5)+3}" font-size="9" fill="#E5484D">${hlo+5}</text>`:''}
+   <text x="${W-R}" y="${H-8}" font-size="8.5" text-anchor="end" fill="#8A8277">km</text>
+  </svg>
+  <div class="rd-sp">${sp.map((x,i)=>`<span${x[0]===best?' class="b"':''}><em>${i+1}</em>${fmtP(x[0])}${x[1]?`<small>${x[1]}</small>`:''}</span>`).join('')}</div>`; }
+function rdActHtml_(a, d){ const det=a.detail||{}, sec=+(a.moveSec||a.sec)||0, km=+a.km||0, pace=km&&sec?sec/km:0, tgt=rdTarget_(d), sp=det.splits||[];
+  const tiles=[['거리',km.toFixed(2),'km'],['시간',fmtDur_(sec),''],['평균 페이스',pace?fmtP(pace):'—',pace?`/km · 시속 ${kmh(pace)}`:''],['평균 심박',a.hr||'—',a.maxHr?`최고 ${a.maxHr}`:''],['케이던스',a.cad||'—',a.cad?'spm':''],['상승 고도',a.elev!=null&&a.elev!==''?a.elev:'—',a.elev?`m${a.kcal?` · ${a.kcal}kcal`:''}`:'']];
+  let h=`<div class="rd-tiles">${tiles.map(([k,v,u])=>`<div><span>${k}</span><b class="mono">${v}</b><small>${u}</small></div>`).join('')}</div>`;
+  if(sp.length){ h+=`<h4>km 스플릿</h4>${rdSplitChart_(sp, tgt&&tgt.p)}`; }
+  if(det.h1&&det.h2&&det.h1.pace){ const r=(l,x,y2,f,better)=>`<tr><td>${l}</td><td class="mono">${f(x)}</td><td class="mono">${f(y2)}</td><td class="mono ${better(x,y2)?'up':'dn'}">${x&&y2?((y2-x)>0?'+':'')+(l==='페이스'?Math.round(y2-x)+'초':Math.round(y2-x)):''}</td></tr>`;
+    h+=`<h4>전반 · 후반</h4><table class="cc-t sm"><thead><tr><th></th><th>전반</th><th>후반</th><th>차이</th></tr></thead><tbody>${r('페이스',det.h1.pace,det.h2.pace,v=>v?fmtP(v):'—',(x,y2)=>y2<=x)}${r('심박',det.h1.hr,det.h2.hr,v=>v?Math.round(v):'—',(x,y2)=>y2<=x)}${r('케이던스',det.h1.cad,det.h2.cad,v=>v?Math.round(v):'—',(x,y2)=>y2>=x)}</tbody></table>
+      ${det.drift!=null?`<div class="hint" style="margin-top:4px">심박 드리프트 <b>${det.drift}%</b> · ${det.drift<=5?'5% 이하라 유산소 기반이 안정적이에요':'5%를 넘어 후반 효율이 떨어졌어요 (더위·피로·보급 확인)'}</div>`:''}`; }
+  else if(det.drift!=null) h+=`<div class="hint">심박 드리프트 <b>${det.drift}%</b></div>`;
+  { let zz=null, src=''; if(a.fz&&Array.isArray(a.fz.t)&&a.fz.t.length>=6){ const tot=a.fz.t.reduce((x,y)=>x+y,0); if(tot){ zz=a.fz.t.slice(1,6).map(x=>Math.round(x/tot*100)); src='워치 기록'; } }
+    if(!zz){ const hb=hrBounds_(P); if(hb&&det.hist){ zz=hrZones_(det.hist,hb.b); src=hb.src; } }
+    if(zz){ const zc=['#9DB4C8','#5C8C6A','#E0B341','#E8890C','#E5484D']; h+=`<h4>심박 구간 <span class="hint">${esc(src)}</span></h4><div class="cc-zbar">${zz.map((v,i)=>v?`<i style="width:${v}%;background:${zc[i]}"></i>`:'').join('')}</div><div class="rd-z">${zz.map((v,i)=>`<span><i style="background:${zc[i]}"></i>Z${i+1} ${v}%</span>`).join('')}</div>`; } }
+  if(det.laps&&det.laps.length>=2){ const st=exLaps_(det,d); if(st){ const types=[...new Set(st.map(x=>x.t))];
+    h+=`<h4>랩 · 워크아웃 구간</h4><div class="cc-wbar">${st.map(x=>`<i style="flex:${x.sec};background:${WT_[x.t][1]}${!x.ok?';opacity:.5':''}"></i>`).join('')}</div><div class="cc-wleg">${types.map(t=>`<span><i style="background:${WT_[t][1]}"></i>${WT_[t][0]}</span>`).join('')}</div>
+     <table class="cc-t sm" style="margin-top:8px"><thead><tr><th>랩</th><th>거리</th><th>페이스</th><th>심박</th><th></th></tr></thead><tbody>${st.map((x,i)=>`<tr><td><span class="tag" style="background:${WT_[x.t][1]};color:#fff">${i+1} ${WT_[x.t][0]}</span></td><td class="mono">${x.km<1?Math.round(x.km*1000)+'m':x.km.toFixed(2)+'km'}</td><td class="mono"><b>${x.t==='R'?fmtDur_(x.sec):fmtP(x.pace)}</b></td><td class="mono">${x.hr||'-'}</td><td>${x.tgt&&x.t!=='E'?(x.ok?'<b style="color:var(--green)">✓</b>':'<b style="color:#B8651B">!</b>'):''}</td></tr>`).join('')}</tbody></table>`; } }
+  if(!sp.length&&!(det.laps&&det.laps.length)) h+='<div class="hint" style="margin-top:8px">가민 상세 기록(구간·심박)이 아직 없는 러닝이에요. 들어오면 km 스플릿과 랩이 그려져요.</div>';
+  return h; }
+// 계획 대비 실시 변동
+function rdDiffHtml_(d, a){ const tgt=rdTarget_(d), km=+(a?a.km:d.actKm)||0, sec=a?+(a.moveSec||a.sec)||0:durSec_(d), pace=km&&sec?sec/km:0, pk=+d.km||0, rows=[];
+  if(pk) rows.push(['거리',`${pk}km`,`${km.toFixed(1)}km`,km-pk,v=>`${v>0?'+':''}${v.toFixed(1)}km`,Math.abs(km-pk)<=pk*0.1]);
+  if(tgt&&pace) rows.push(['페이스',`${fmtP(tgt.p)}/km (${tgt.lab})`,`${fmtP(pace)}/km`,pace-tgt.p,v=>`${v>0?'+':''}${Math.round(v)}초 ${v>0?'느림':'빠름'}`,Math.abs(pace-tgt.p)<=(d.type==='point'?6:15)]);
+  if(pk&&tgt&&sec) rows.push(['시간',fmtDur_(pk*tgt.p),fmtDur_(sec),sec-pk*tgt.p,v=>`${v>0?'+':'−'}${fmtDur_(Math.abs(v))}`,Math.abs(sec-pk*tgt.p)<=pk*tgt.p*0.05]);
+  if(!rows.length) return '';
+  return `<table class="cc-t sm rd-diff"><thead><tr><th></th><th>계획</th><th>실제</th><th>변동</th></tr></thead><tbody>${rows.map(([l,p,x,v,f,ok])=>`<tr><td>${l}</td><td class="mono">${p}</td><td class="mono"><b>${x}</b></td><td class="mono ${ok?'ok':'off'}">${Math.abs(v)<0.05?'그대로':f(v)}</td></tr>`).join('')}</tbody></table>`; }
+function openDayDetail(wi,di){ const w=P.weeks[wi], d=w.days[di], dt=new Date(d.date), tgt=rdTarget_(d);
+  const TN={easy:'조깅',point:'포인트',long:'롱런',race:'대회',rest:'휴식'};
+  sheet(`<div class="sheet-h"><h3>${mdd(dt)} (${DOW[dow0(dt)]}) ${esc(d.title)}</h3><button class="x" type="button" id="sX" aria-label="닫기">✕</button></div>
+   <div class="rd-head">${d.type!=='rest'?`<span class="tag ${d.type}">${TN[d.type]||''}</span>`:''}${d.km?`<b class="mono">${d.km}km</b>`:''}${tgt?`<span class="mono">목표 ${fmtP(tgt.p)}/km · 시속 ${kmh(tgt.p)}</span>`:''}${d.km&&tgt?`<span class="mono">예상 ${fmtDur_(d.km*tgt.p)}</span>`:''}</div>
+   ${d.desc?`<h4>훈련 내용</h4><div class="rd-desc">${esc(withKmh(paceTok_(d.desc)))}</div>`:''}
+   ${rdStepsHtml_(d)}
+   ${d.type!=='rest'?`<details class="rd-act"${d.done?' open':''}><summary>${d.done?`실시 내용 · <b>${(+d.actKm||0).toFixed(1)}km${durSec_(d)?' '+fmtDur_(durSec_(d)):''}</b>${d.garminId?' ⌚':''}`:'아직 실시 안 함'}</summary><div id="rdAct">${d.done?rdDiffHtml_(d,null)+(d.note?`<div class="hint" style="margin:6px 0">${esc(d.note)}</div>`:'')+'<div class="hint">가민 기록 불러오는 중…</div>':'<div class="hint">완료 표시(✓)를 하거나 가민 러닝이 들어오면 계획 대비 변동이 여기 보여요.</div>'}</div></details>`:''}
+   <div class="acts" style="margin-top:12px">${d.type!=='race'?'<button class="btn" type="button" id="rdEdit">계획 고치기</button>':''}${d.type!=='rest'?`<button class="btn pri" type="button" id="rdDone">${d.done?'기록 고치기':'완료 표시'}</button>`:''}</div>`,()=>{
+    $('sX').onclick=closeSheet; const e2=$('rdEdit'); if(e2) e2.onclick=()=>{ closeSheet(); openEdit(wi,di); }; const dn=$('rdDone'); if(dn) dn.onclick=()=>{ closeSheet(); openDone(wi,di); };
+    if(d.done) rdActs_().then(acts=>{ const box=$('rdAct'); if(!box) return; const a=rdFind_(acts,d);
+      box.innerHTML=rdDiffHtml_(d,a)+(d.note&&!String(d.note).startsWith('⌚')?`<div class="hint" style="margin:6px 0">${esc(d.note)}</div>`:'')+(a?`<h4>⌚ ${esc(a.name||'가민 러닝')}</h4>${rdActHtml_(a,d)}`:'<div class="hint" style="margin-top:6px">직접 입력한 기록이에요 (가민 기록 없음).</div>'); }); }); }
+function openRunDetail(date, title){ let d=null; P.weeks.forEach(w=>w.days.forEach(x=>{ if(x.date===date&&x.done) d=x; })); const ex=(P.extra||[]).find(x=>x.date===date);
+  const base=d||(ex?{date, title:ex.title, km:0, actKm:ex.km, actSec:durSec_(ex), garminId:ex.garminId, note:ex.note, done:true, type:'easy'}:null); if(!base) return; const dt=new Date(date);
+  sheet(`<div class="sheet-h"><h3>${mdd(dt)} (${DOW[dow0(dt)]}) ${esc(title||base.title)}</h3><button class="x" type="button" id="sX" aria-label="닫기">✕</button></div>
+   ${d?rdDiffHtml_(d,null):''}<div id="rdRun"><div class="hint" style="margin:8px 0">가민 기록 불러오는 중…</div></div>`,()=>{
+    $('sX').onclick=closeSheet;
+    rdActs_().then(acts=>{ const box=$('rdRun'); if(!box) return; const a=rdFind_(acts,base);
+      if(a){ box.innerHTML=(d?'':'')+rdActHtml_(a,d||base); if(d){ const df=document.querySelector('#sheet .rd-diff'); if(df) df.outerHTML=rdDiffHtml_(d,a); } }
+      else { const km=+base.actKm||0, sec=durSec_(base); box.innerHTML=`<div class="rd-tiles"><div><span>거리</span><b class="mono">${km.toFixed(2)}</b><small>km</small></div><div><span>시간</span><b class="mono">${fmtDur_(sec)||'—'}</b><small></small></div><div><span>평균 페이스</span><b class="mono">${km&&sec?fmtP(sec/km):'—'}</b><small>${km&&sec?'/km · 시속 '+kmh(sec/km):''}</small></div></div>${base.note?`<div class="hint">${esc(base.note)}</div>`:''}<div class="hint" style="margin-top:6px">직접 입력한 기록이라 km 스플릿·심박 정보가 없어요.</div>`; } }); }); }
+
 let EX_TODAY_={day:'',html:'',act:null,plan:null};
 async function renderExecToday_(force){ const box=$('execToday'); if(!box) return; if(execDays!==0||!(state.garmin||[]).includes(ME)){ box.innerHTML=''; return; }
   const today=ymd(TODAY); if(!force&&EX_TODAY_.day===today&&EX_TODAY_.html&&Date.now()-(EX_TODAY_.at||0)<120000){ box.innerHTML=EX_TODAY_.html; return; }
