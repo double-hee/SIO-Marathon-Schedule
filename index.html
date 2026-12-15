@@ -9047,6 +9047,26 @@ const ccH=x=>JSON.stringify(x);
 function cc_(){ P.coach=P.coach||{step:1,s1:{an:null,goal:null,conf:null},s2:{an:null,weeks:null,conf:null,review:null},s3:{an:null,conf:null,applied:null},s4:{an:null}}; return P.coach; }
 const ccBasis=k=>{ const C=cc_(); return k===2?C.s1.conf:k===3?ccH(C.s2.conf):k===4?ccH([C.s1.conf,C.s2.conf,C.s3.conf]):''; };
 function ccStale(k){ const C=cc_(), a=C['s'+k].an; if(!a||k===1) return false; return a.basis!==ccBasis(k)||(k===3&&a.roles&&a.roles!==ccRoles_().join(','))||(k>2&&ccStale(k-1)); }
+// AI가 요일 배치를 안 지켜도 앱이 맞춤: 주마다 AI가 짠 훈련을 롱런 요일 → 포인트 요일 → 조깅 요일 순으로 옮기고, 휴식 요일은 휴식
+// 훈련이 요일보다 많으면 남는 거리를 조깅 날에 나눠 더하고, 적으면 남는 조깅 요일을 휴식으로 둠 (회복 주·테이퍼링)
+function ccFitRoles_(plan){ if(!Array.isArray(plan)) return {plan, moved:0}; const R=ccRoles_(), byW={}, out=[]; let moved=0;
+  plan.forEach(d=>{ if(!d||!d.date) return; const dt=new Date(d.date), m=ymd(addD(dt,-dow0(dt))); (byW[m]=byW[m]||[]).push(d); });
+  Object.keys(byW).forEach(m=>{ const ds=byW[m].sort((a,b)=>a.date<b.date?-1:1), dates=ds.map(d=>d.date), role=dt=>R[dow0(new Date(dt))];
+    const runs=ds.filter(d=>d.type!=='rest'&&(+d.km||0)>0), longs=runs.filter(d=>d.type==='long').sort((a,b)=>b.km-a.km), pts=runs.filter(d=>d.type==='point'), eas=runs.filter(d=>d.type==='easy'&&!longs.includes(d));
+    const slot={long:dates.filter(x=>role(x)==='long'), point:dates.filter(x=>role(x)==='point'), easy:dates.filter(x=>role(x)==='easy')}, put={};
+    const take=(arr)=>arr.shift();
+    slot.long.forEach(x=>{ const v=take(longs)||(eas.sort((a,b)=>b.km-a.km),take(eas)); if(v) put[x]=v; });
+    longs.forEach(v=>eas.push(v));   // 롱런 요일보다 롱런이 많으면 조깅 후보로
+    slot.point.forEach(x=>{ const v=take(pts)||take(eas); if(v) put[x]=v; });
+    const extra=pts.map(v=>({...v, type:'easy', title:`조깅 ${v.km}km`, desc:'편하게 {E}', steps:undefined}));   // 포인트 요일보다 포인트가 많으면 조깅으로
+    const pool=[...eas.sort((a,b)=>a.date<b.date?-1:1), ...extra];
+    slot.easy.forEach(x=>{ const v=take(pool); if(v) put[x]=v; });
+    const ez=slot.easy.filter(x=>put[x]);
+    if(pool.length&&ez.length){ const add=pool.reduce((t,v)=>t+(+v.km||0),0); ez.forEach(x=>{ const v=put[x], k=Math.round(((+v.km||0)+add/ez.length)*2)/2; put[x]={...v, km:k, title:/^조깅|^회복/.test(v.title)?v.title.replace(/\d+(\.\d+)?km/,k+'km'):v.title}; }); }
+    dates.forEach(x=>{ const v=put[x], orig=ds.find(d=>d.date===x);
+      if(v){ if(v.date!==x) moved++; out.push({...v, date:x}); }
+      else { if(orig.type!=='rest'&&(+orig.km||0)>0) moved++; out.push({date:x, type:'rest', km:0, title:'휴식', desc:orig.type==='rest'&&orig.desc?orig.desc:'완전 휴식 또는 가벼운 스트레칭·폼롤러', steps:undefined, ...(orig.chg?{chg:1}:{})}); } }); });
+  return {plan:out.sort((a,b)=>a.date<b.date?-1:1), moved}; }
 // 주간 훈련 배치(요일별 휴식·조깅·포인트·롱런): 저장된 배치, 없으면 추천
 function ccRoles_(){ return Array.isArray(P.roles)&&P.roles.length===7?P.roles:rolesFor(P.recDays||5); }
 const ccOpen=k=>k===1||!!cc_()['s'+(k-1)].conf;
@@ -9207,6 +9227,9 @@ function ccStage3(){ const C=cc_(), s=C.s3, a=s.an, z=zones(); let h=ccHead(3,'�
   const cw={}; (C.s2.conf||[]).forEach(w=>cw[w.mon]=w);
   h+=`<h4>훈련 페이스 요약 <span class="hint">목표 ${fmtT(P.goalSec)}</span></h4><table class="cc-t"><tbody>${[['마라톤 페이스',z.mp,'대회·MP 훈련',1],['조깅',z.easy,'심박 Z2'],['LSD·롱런',z.lsd,'Z2 상단'],['템포',z.tempo,'Z4 하단'],['인터벌',z.interval,'1km 반복'],['회복 조깅',z.recov,'이보다 느리게',1]].map(([n,v,t,one])=>`<tr><td>${n}</td><td class="mono"><b>${one?fmtP(v):`${fmtP(v-10)}~${fmtP(v+10)}`}</b>${one?'':`<div class="hint" style="font-size:11.5px">중간 ${fmtP(v)}</div>`}</td><td class="hint">${t}</td></tr>`).join('')}</tbody></table>
    <h4>훈련 종류별 비중 <span class="hint">총 ${Math.round(tot)}km</span></h4><div class="cc-mix">${['easy','long','mp','tempo','interval'].filter(k=>mix[k]).map(k=>`<div><span>${CC_TN[k][0]}</span><span class="t"><i style="width:${Math.round(mix[k]/tot*100)}%;background:${CC_TN[k][1]}"></i></span><span class="v mono">${Math.round(mix[k]/tot*100)}% · ${Math.round(mix[k])}km</span></div>`).join('')}</div>`;
+  { const e=P.aiRes.coach, rs=a.roles&&a.roles!==ccRoles_().join(',');
+    if(rs) h+='<div class="cc-warn">주간 훈련 배치를 바꿨어요. AI에 다시 묻지 않고 지금 일정을 바뀐 요일에 맞게 옮길 수 있어요.<button class="btn sm pri" type="button" id="ccRefit" style="margin-top:6px;display:block">요일 배치에 맞게 옮기기</button></div>';
+    else if(e&&e.result&&e.result.fitMoved) h+=`<div class="ai-based">AI가 짠 일정 중 <b>${e.result.fitMoved}일</b>을 요일 배치(휴식·포인트·롱런 요일)에 맞게 옮겼어요</div>`; }
   if(c.based) h+=`<div class="ai-based">${ccWhen(c.based.at)} 일정을 이어서 ${c.based.n?`<b>${c.based.n}일</b>을 고쳤어요`:'<b>고칠 날이 없대요</b> (그대로 유지)'}</div>`;
   h+='<h4>일간 훈련</h4>';
   let first=true; h+=P.weeks.map(w=>{ const wd=ds.filter(d=>w.days.some(x=>x.date===d.date)); if(!wd.length) return ''; const o=first; first=false, nc=wd.filter(d=>d.chg||d.adj).length, km=wd.reduce((t,d)=>t+(+d.km||0),0), cf=cw[w.mon];
@@ -9297,7 +9320,7 @@ async function ccRun(k){ const C=cc_(), key=gemKey(), model=gemModel(), useG=!ke
     if(k===2){ const adj=C.s2.an&&!ccStale(2)&&ccH(C.s2.weeks)!==ccH(C.s2.an.weeks);
       if(adj){ C.s2.review=(r&&r.review||[]).map(String).slice(0,6); C.s2.an={...C.s2.an, at, day:today, hash:h, weeks:JSON.parse(ccH(C.s2.weeks))}; }
       else { const ws=ccRes2(r); if(!ws) throw new Error('AI 답의 주간 계획 형식이 맞지 않아요. 다시 분석해 보세요.'); C.s2.an={...base, weeks:ws, notes:(r.notes||[]).map(String).slice(0,4)}; C.s2.weeks=JSON.parse(ccH(ws)); C.s2.review=null; } }
-    if(k===3){ let res=r; if(B&&res) res=aiMergeBase_(res,B); const c=aiPlanClean_(res, res&&res.partial); if(!c||!c.days.length) throw new Error('AI가 짠 일정이 형식에 맞지 않아요. 다시 분석해 보세요.');
+    if(k===3){ let res=r; if(B&&res) res=aiMergeBase_(res,B); if(res&&Array.isArray(res.plan)){ const f=ccFitRoles_(res.plan); res={...res, plan:f.plan, fitMoved:f.moved}; } const c=aiPlanClean_(res, res&&res.partial); if(!c||!c.days.length) throw new Error('AI가 짠 일정이 형식에 맞지 않아요. 다시 분석해 보세요.');
       P.aiRes=P.aiRes||{}; P.aiRes.coach={at, day:today, hash:h, model:key?model:'관리자 키', result:res, goalSec:P.goalSec, race:P.target.date}; P.aiBase={from:'coach'}; C.s3.an={...base, roles:ccRoles_().join(',')}; }
     if(k===4) C.s4.an={...base, res:ccRes4(r)};
     C.at=at; save(); ccRender(); toast(k===3?'일간 일정을 짰어요':'분석했어요');
@@ -9322,7 +9345,7 @@ function ccParse(k,t){ const C=cc_(), o=ccFindJson(t), at=new Date().toISOString
     return {msg:`${ws.length}주 · 최고 ${Math.max(...ws.map(w=>w.km))}km`, apply(){ C.s2.an={...base, weeks:ws, notes:o.notes&&o.notes.length?o.notes.map(String):['내 AI 답으로 바꾼 주간 계획이에요.']}; C.s2.weeks=JSON.parse(ccH(ws)); C.s2.review=null; }}; }
   if(k===3){ let obj=o&&(Array.isArray(o)?{plan:o}:o); if(!obj||!Array.isArray(obj.plan)) return {err:'일간 일정 JSON(plan)을 찾지 못했어요.'};
     const B=aiBase_(), full=aiPlanClean_(obj); if(B&&!full) obj=aiMergeBase_(obj,B); const c=aiPlanClean_(obj); if(!c) return {err:'날짜가 남은 일정과 맞지 않아요.'};
-    return {msg:`${c.days.length}일 찾았어요${c.missing?` (빠진 ${c.missing}일은 지금 계획 그대로)`:''}`, apply(){ P.aiRes=P.aiRes||{}; P.aiRes.coach={at, day:ymd(TODAY), hash:'', model:'내 AI', result:obj, goalSec:P.goalSec, race:P.target.date}; P.aiBase={from:'coach'}; C.s3.an=base; }}; }
+    return {msg:`${c.days.length}일 찾았어요${c.missing?` (빠진 ${c.missing}일은 지금 계획 그대로)`:''}`, apply(){ { const f=ccFitRoles_(obj.plan); obj={...obj, plan:f.plan, fitMoved:f.moved}; } P.aiRes=P.aiRes||{}; P.aiRes.coach={at, day:ymd(TODAY), hash:'', model:'내 AI', result:obj, goalSec:P.goalSec, race:P.target.date}; P.aiBase={from:'coach'}; C.s3.an={...base, roles:ccRoles_().join(',')}; }}; }
   const r=o&&(o.summary||o.good||o.risks||o.splits)?ccRes4(o):{summary:t.trim().slice(0,3000),good:[],risks:[],keys:[],check:[]};
   return {msg:o?'종합 의견 JSON을 찾았어요':'JSON이 없어 답 전체를 종합 의견으로 넣어요', apply(){ C.s4.an={...base, res:r}; }}; }
 function ccPaste(k){ sheet(`<div class="sheet-h"><h3>${k}. ${CC_STEPN[k-1]} · 내 AI 답 붙여넣기</h3><button class="x" type="button" id="sX" aria-label="닫기">✕</button></div>
@@ -9343,6 +9366,7 @@ function ccParseT(t){ t=String(t).trim().replace(/[.,·\s]+/g,':'); const m=t.ma
 function ccSetGoal(v){ const C=cc_(); C.s1.goal=Math.round(v); save(); ccRender(); }
 document.addEventListener('click',e=>{ const t=e.target; if(!t.closest||!t.closest('#coachView')||!P) return; const C=cc_();
   const st=t.closest('[data-cck]'); if(st&&!st.disabled){ C.step=+st.dataset.cck; save(); ccRender(); return; }
+  if(t.id==='ccRefit'){ const e=P.aiRes&&P.aiRes.coach; if(e&&e.result){ const f=ccFitRoles_(e.result.plan); e.result={...e.result, plan:f.plan, fitMoved:f.moved}; C.s3.an={...C.s3.an, roles:ccRoles_().join(',')}; save(); ccRender(); toast(f.moved?`${f.moved}일을 요일 배치에 맞게 옮겼어요`:'이미 요일 배치와 맞아요'); } return; }
   if(t.id==='ccRoleRec'){ P.roles=[...rolesFor(P.recDays||5)]; P.weeklyDays=P.recDays||5; save(); ccRender(); const d=document.querySelector('.cc-lay'); if(d) d.open=true; toast('추천 배치로 바꿨어요'); return; }
   if(t.id==='ccRestart'){ if(!confirm('종합 분석을 처음부터 다시 할까요? 지금 계획은 그대로 남아요.')) return; delete P.coach; save(); ccRender(); return; }
   const r=t.closest('[data-ccrun]'); if(r){ aiStart_('c'+r.dataset.ccrun); return; }
