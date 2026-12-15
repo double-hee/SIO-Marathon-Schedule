@@ -9286,7 +9286,7 @@ ${ds}
 ${ex?'맨 끝에 앱에 넣을 수 있게 JSON 코드 블록으로 한 번 더:':'다음 JSON 하나로만 답해:'}
 {"summary":"2~3문장","good":["최대 3개"],"risks":["최대 3개"],"keys":["핵심 훈련 최대 4개, 날짜 포함"],"check":["최대 4개"]${ccIsFull()?',"splits":[{"seg":"0~5km","pace":"m:ss","fuel":""}],"cautions":[{"title":"","text":""}]':''}}${ccIsFull()?' (splits는 0~5, 5~10, … 35~40, 40~42.195km 9구간)':''}`; }
 // 3단계: 확정 주간 계획·내가 바꾼 날을 일정 짜기 규칙에 붙임
-function ccPlanCtx_(){ const C=cc_(), R=ccRoles_(), RN={rest:'휴식',easy:'조깅',point:'포인트',long:'롱런'}; CC_WEEKS_TXT_=(C.s2.conf?`\n- [확정 주간 계획] 각 주의 총거리와 롱런을 아래에 맞춰 (±3km): ${C.s2.conf.map(w=>`${w.mon} 주 ${w.km}km·롱런 ${w.long}km`).join(', ')}`:'')+`\n- [요일 배치] ${DOW.map((d,i)=>`${d} ${RN[R[i]]}`).join(', ')} — 이 요일대로 짜 (휴식 요일은 rest, 포인트 요일에 point, 롱런 요일에 long). 회복 주·테이퍼링 주는 포인트를 조깅으로 바꾸거나 거리를 줄여도 돼.`;
+function ccPlanCtx_(){ const C=cc_(), R=ccRoles_(), RN={rest:'휴식',easy:'조깅',point:'포인트',long:'롱런'}; CC_WEEKS_TXT_=(C.s2.conf?`\n- [확정 주간 계획] 각 주의 총거리와 롱런을 아래에 맞춰 (±3km): ${C.s2.conf.map(w=>`${w.mon} 주 ${w.km}km·롱런 ${w.long}km`).join(', ')}`:'')+`\n- [요일 배치] ${DOW.map((d,i)=>`${d} ${RN[R[i]]}`).join(', ')}. 날짜별로 정해 둔 훈련 종류는 아래와 같아 — type은 이 목록을 그대로 따라 (휴식=rest, 조깅=easy, 포인트=point, 롱런=long). 너는 거리·제목·내용만 채워. 회복 주·테이퍼링 주는 포인트를 가볍게 하거나 조깅을 휴식으로 바꿔도 되지만, 휴식 날에 훈련을 넣지는 마.\n  ${aiPlanRange_().map(x=>{ const w=dow0(new Date(x)); return `${x}(${DOW[w]}) ${RN[R[w]]}`; }).join(', ')}`;
   const c=ccPlan(), ed=c?c.days.filter(d=>d.adj):[]; CC_EDITS_TXT_=ed.length?`\n- [러너가 직접 바꾼 날] 이 날들은 종류·거리·제목을 그대로 두고 desc와 steps만 새로 써서 plan에 꼭 넣어: ${ed.map(d=>`${d.date} ${d.type} ${d.km}km ${d.title}`).join(', ')}`:''; }
 
 // ---- 실행 ----
