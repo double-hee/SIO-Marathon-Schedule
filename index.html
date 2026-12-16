@@ -347,6 +347,7 @@
   .segs em{font-style:normal; color:var(--faint); font-size:11px} .segs .tot{margin-left:auto; color:var(--sub); font-family:var(--f-mono); font-size:11.5px}
   .segs .k-W,.segs .k-C{background:#EAF0F6!important} .segs .k-I{background:#FCE7E2!important; color:#B23A26!important} .segs .k-T{background:#FBEEDC!important; color:#9A5D0E!important} .segs .k-M{background:#EFE8F8!important; color:#5E3B95!important} .segs .k-L{background:#E5EEF8!important; color:#24507F!important} .segs .k-R{background:#EAF4EC!important}
   .cc-t tr.rep-h td{background:#FCF4F1; font-size:12px; padding:5px 6px}
+.sg-row{display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; background:#F1F4F9; border-radius:10px; padding:8px 10px; font-size:13.5px; margin-bottom:6px}
   .rd-head{display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:13.5px; color:var(--sub); margin-bottom:6px} .rd-head b{color:var(--ink); font-size:16px}
   .rd-desc{white-space:pre-line; font-size:14px; line-height:1.6; background:#FAF8F4; border-radius:10px; padding:10px 12px}
   .rd-act{border:1px solid #E8E2D8; border-radius:12px; margin-top:12px} .rd-act summary{padding:11px 12px; font-size:14px; cursor:pointer; min-height:44px} .rd-act>div{padding:0 12px 12px}
@@ -1440,6 +1441,10 @@
       <div id="recBoxes"></div>
     </div>
 
+    <div class="card" id="setupGm" hidden>
+      <div class="card-h"><h3>⌚ 가민 연결 <span class="hint" style="font-weight:500">선택</span></h3><span class="step">3</span></div>
+      <div id="setupGmBody"></div>
+    </div>
     <button class="btn pri block" type="button" id="makeBtn" style="height:48px; font-size:15px">훈련 계획 만들기</button>
     <button class="info-link" type="button" data-guide="goal"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.2v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="4.9" r=".95" fill="currentColor"/></svg>계획은 어떻게 계산하나요?</button>
       <div class="card" id="freeExecCard" hidden>
@@ -2580,7 +2585,7 @@ async function loadAll(background){
     state.members = data.members || [];
     state.inactiveMembers = data.inactiveMembers || [];
     state.admins = data.admins || [];
-    state.garmin = data.garmin || []; setTimeout(()=>{ if(window.renderFreeExec_) window.renderFreeExec_(); },0);
+    state.garmin = data.garmin || []; setTimeout(()=>{ if(window.renderFreeExec_) window.renderFreeExec_(); if(window.renderSetupGm_) window.renderSetupGm_(); },0);
     state.garminClient = data.garminClient || '';
     state.suggestLatest = data.suggestLatest || '';
     state.trkEv = data.trkEv || {};
@@ -4791,7 +4796,7 @@ function garminHandleReturn_(){
   apiPost('garminConnect',{name:state.user, code:q.get('code'), verifier:pk.verifier, redirectUri:gmRedirect_()}).then(r=>{
     if(r&&r.ok){ state.garmin=r.garmin||[...(state.garmin||[]),state.user]; if(!state.garmin.includes(state.user)) state.garmin.push(state.user);
       try{ localStorage.setItem('sio-garmin-linkstate', JSON.stringify({user:state.user, on:true, at:Date.now()})); }catch(e){}
-      saveCachedData(); toast('⌚ 가민을 연결했어요. 이제부터 달린 기록이 자동으로 들어와요'); if(window.tpRenderLog) window.tpRenderLog(); if(window.tpRenderWeeks) window.tpRenderWeeks(); if(window.renderFreeExec_) window.renderFreeExec_(); }
+      saveCachedData(); toast('⌚ 가민을 연결했어요. 이제부터 달린 기록이 자동으로 들어와요'); if(window.tpRenderLog) window.tpRenderLog(); if(window.tpRenderWeeks) window.tpRenderWeeks(); if(window.renderFreeExec_) window.renderFreeExec_(); if(window.renderSetupGm_) window.renderSetupGm_(); }
     else alert('가민 연결 실패'+(r&&r.error?`\n${r.error}`:''));
   });
   return true;
@@ -8370,10 +8375,12 @@ function makePlan(){
   if(dist>=40) diag += real<10800?'지금 지표로는 <b>서브3</b>권이에요.':real<11400?'<b>3시간 10분 안쪽</b>이 현실적이고, 컨디션에 따라 서브3도 노려볼 만해요.':'30km 이후 페이스가 떨어지지 않도록 마라톤 페이스 적응이 핵심이에요.';
   const rd=recDays(dist,mk,real), roles=rolesFor(rd.days);
   const prevWeeks = P ? P.weeks : [];   // 다시 설정해도 완료한 훈련은 날짜 기준으로 그대로 이어감
+  const keep = P ? Object.fromEntries(['gmAi','hrWatch','maxHr','hrZ','extra','gmDetails'].filter(k=>P[k]!=null).map(k=>[k,P[k]])) : {};   // 가민 동의·심박 설정·추가 러닝은 다시 짜도 유지
   P={ v:1, createdAt:new Date().toISOString(), target:tg, monthlyKm:mk, recs:setup.recs, diag,
       goals:[{label:'도전',sec:chal,desc:'핵심 훈련을 다 소화하고 당일 컨디션이 최고일 때'},{label:'추천',sec:real,desc:'기록·날짜·달리는 양을 고르게 반영'},{label:'안정',sec:safe,desc:'후반 페이스 저하를 줄이는 안전 운영'}],
       goalIdx:1, goalSec:real, recDays:rd.days, recReason:rd.reason, recRoles:[...roles], weeklyDays:rd.days, roles:[...roles],
-      weeks: prevWeeks||[], checklist:(P&&P.checklist)||defaultChecklist(dist), ai:null };
+      weeks: prevWeeks||[], checklist:(P&&P.checklist)||defaultChecklist(dist), ai:null, ...keep };
+  if((state.garmin||[]).includes(ME) && (setup.gmAi || (P.gmAi&&P.gmAi.on))) P.gmAi={on:!!setup.gmAi, at:new Date().toISOString()};   // 3단계에서 고른 대로 (동의·해제)
   adoptCardGoal_();   // 내 대회 카드에 목표가 있으면 그 목표로 시작
   buildWeeks(0,1); save(); pushGoalToCard_(); showPlan('goal');
 }
@@ -9659,6 +9666,7 @@ function openSetup(){
     $('editInfo').textContent=`지금: ${t.name} · ${t.event} · 목표 ${fmtT(P.goalSec)}${done?` · 완료한 훈련 ${done}회는 그대로 남아요`:''}`;
   }
   $('editBar').hidden=!P; $('makeBtn').textContent=P?'이대로 계획 다시 짜기':'훈련 계획 만들기';
+  setup.gmAi=!!(P&&P.gmAi&&P.gmAi.on); SETUP_GM_ACTS_=null; renderSetupGm_();
   renderRaceMode(); renderRecs();
   $('plan').hidden=true; $('setup').hidden=false; tpScrollTop(); fitRacePick();
 }
@@ -9963,6 +9971,33 @@ function openGuide(sec){
 }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-guide]'); if(b) openGuide(b.dataset.guide); });
 
+
+// ===== 계획 만들기 3단계: 가민 연결(선택) — 연결하러 갔다 와도 입력한 내용 그대로, 가민 없으면 건너뛰기 =====
+const SETUP_DRAFT_='sio-setup-draft';
+function setupDraftSave_(){ try{ localStorage.setItem(SETUP_DRAFT_, JSON.stringify({user:ME, at:Date.now(), setup, mk:$('monthlyKm').value, c:{name:$('cName').value, date:$('cDate').value, dist:$('cDist').value, km:$('cKm').value}})); }catch(e){} }
+function setupDraftRestore_(){ let d=null; try{ d=JSON.parse(localStorage.getItem(SETUP_DRAFT_)||'null'); }catch(e){} if(!d||d.user!==ME||Date.now()-d.at>30*60000) return false;
+  try{ localStorage.removeItem(SETUP_DRAFT_); }catch(e){}
+  setup={ ...setup, ...d.setup, recs:{...setup.recs, ...(d.setup&&d.setup.recs||{})} }; if(d.mk) $('monthlyKm').value=d.mk;
+  if(d.c){ $('cName').value=d.c.name||''; if(d.c.date) $('cDate').value=d.c.date; if(d.c.dist) $('cDist').value=d.c.dist; if(d.c.km) $('cKm').value=d.c.km; $('cKmBox').hidden=$('cDist').value!=='other'; }
+  renderRaceMode(); renderRecs(); return true; }
+let SETUP_GM_ACTS_=null;
+function renderSetupGm_(){ const card=$('setupGm'); if(!card) return; const on=(state.garmin||[]).includes(ME); card.hidden=!(on||state.garminClient); if(card.hidden) return; const b=$('setupGmBody');
+  if(!on){ if(setup.gmSkip){ b.innerHTML=`<p class="sub" style="margin:0">가민 없이 진행해요. 나중에 훈련 계획 → 설정에서 언제든 연결할 수 있어요. <button class="btn sm" type="button" data-sg="undo" style="margin-left:6px">가민 연결하기</button></p>`; return; }
+    b.innerHTML=`<p class="sub" style="margin:0 0 10px; line-height:1.6">가민 시계를 쓰면 연결해 두세요. 달린 기록이 훈련 일지에 자동으로 들어가고, 날짜별 훈련을 워치로 보내고, 심박 구간을 워치 설정에서 받아요. 지금까지 입력한 내용은 연결하고 돌아와도 그대로 남아요.</p>
+      <div class="row2"><button class="btn pri" type="button" data-sg="connect">가민 연결</button><button class="btn" type="button" data-sg="skip">가민 없음 · 건너뛰기</button></div>`; return; }
+  const mkTxt=SETUP_GM_ACTS_?(()=>{ const since=ymd(addD(TODAY,-28)), km=SETUP_GM_ACTS_.filter(a=>String(a.start).slice(0,10)>=since).reduce((t,a)=>t+(+a.km||0),0); return km>0?Math.round(km/28*30.4):0; })():null;
+  b.innerHTML=`<p class="sub" style="margin:0 0 8px">⌚ <b>가민 연결됨</b> · 계획을 만들면 연결 뒤 달린 기록이 훈련 일지에 자동으로 들어가요.</p>
+    ${mkTxt?`<div class="sg-row"><span>최근 4주 가민 기록으로 한 달 평균 <b>약 ${mkTxt}km</b></span><button class="btn sm" type="button" data-sg="mk" data-v="${mkTxt}">한 달 거리에 넣기</button></div>`:mkTxt===null?'<div class="hint" style="margin-bottom:6px">최근 가민 기록을 불러오는 중…</div>':''}
+    <label class="gm-ai" style="margin-top:6px"><input type="checkbox" id="sgAi" ${setup.gmAi?'checked':''}><span><b>가민 기록도 AI 코칭에 쓰기 (동의)</b><br><span class="hint">구간 페이스·심박을 함께 보내 더 정확하게 분석해요. 나중에 설정에서 끌 수 있어요.</span></span></label>
+    <div class="hint" style="margin-top:6px">심박 구간은 첫 러닝 뒤 워치 설정에서 자동으로 받아요.</div>`;
+  if(SETUP_GM_ACTS_===null){ SETUP_GM_ACTS_=[]; apiPost('garminActivities',{name:ME, limit:60}).then(r=>{ SETUP_GM_ACTS_=r&&r.ok?(r.activities||[]).filter(a=>/run|러닝|달리/i.test(String(a.type)+' '+String(a.name))):[]; if(!$('setup').hidden) renderSetupGm_(); }).catch(()=>{}); } }
+$('setupGm').addEventListener('click',e=>{ const t=e.target.closest('[data-sg]'); if(!t) return; const v=t.dataset.sg;
+  if(v==='connect'){ setupDraftSave_(); window.garminConnectStart_(); }
+  else if(v==='skip'){ setup.gmSkip=true; renderSetupGm_(); }
+  else if(v==='undo'){ setup.gmSkip=false; renderSetupGm_(); }
+  else if(v==='mk'){ $('monthlyKm').value=t.dataset.v; toast(`한 달 평균 거리를 ${t.dataset.v}km로 넣었어요`); } });
+$('setupGm').addEventListener('change',e=>{ if(e.target.id==='sgAi') setup.gmAi=e.target.checked; });
+window.renderSetupGm_=()=>{ if(!$('setup').hidden){ SETUP_GM_ACTS_=null; renderSetupGm_(); } };
 // ===================== 앱 연결: 훈련 계획 화면에 들어올 때 =====================
 let tpBootedFor=null;
 function tpShowSetupFresh(){
@@ -9971,7 +10006,8 @@ function tpShowSetupFresh(){
   const cd=addD(TODAY,70); $('cDate').value=ymd(addD(cd,6-dow0(cd)));
   $('editBar').hidden=true; $('makeBtn').textContent='훈련 계획 만들기';
   renderRaceMode(); renderRecs(); $('plan').hidden=true; $('setup').hidden=false;
-  renderFreeExec_(); if(!$('freeExecCard').hidden) tpLoadQuota();
+  if(setupDraftRestore_()) toast('가민 연결 전에 입력한 내용을 그대로 불러왔어요');
+  SETUP_GM_ACTS_=null; renderSetupGm_(); renderFreeExec_(); if(!$('freeExecCard').hidden) tpLoadQuota();
 }
 // ===== 목표 없이 실시 분석: 훈련 계획이 없어도 가민 기록만으로 (관리자 키 + 가민 기록 동의 필요) =====
 const FEA_PER=[[7,'1주'],[14,'2주'],[28,'4주'],[56,'8주'],[84,'12주']];
