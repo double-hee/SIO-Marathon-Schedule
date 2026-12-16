@@ -1552,10 +1552,6 @@
     </section>
 
     <section id="t-set" hidden>
-      <div class="card">
-        <div class="card-h"><h3>운동 계획 내보내기</h3></div>
-        <button class="btn block" type="button" id="copyMd">계획을 글로 복사 (카톡·메모에 붙여넣기)</button>
-      </div>
       
       <div class="card" id="setHrCard">
         <div class="card-h"><h3>❤️ 최대 심박</h3></div>
@@ -9752,7 +9748,7 @@ $('hrMaxSave').onclick=async()=>{ const v=Math.round(Number($('hrMaxIn').value)|
   if(Array.isArray(window.__gmRuns)) await window.tpApplyGarmin(window.__gmRuns);   // 가민 상세 글을 새 기준으로 다시 씀
   else if((state.garmin||[]).includes(ME) && window.garminSync_) await window.garminSync_(false);
   renderSet(); toast(P.hrZ?'워치 심박 구간으로 맞췄어요':v?`최대 심박 ${v}bpm으로 정했어요`:'최대 심박을 지웠어요'); };
-$('copyMd').onclick=async()=>{ const z=zones(); const txt=[`[${P.target.name}] ${P.target.date} ${P.target.event} 목표 ${fmtT(P.goalSec)} (${fmtP(z.mp)}/km)`,'',...P.weeks.map(w=>`${w.no}주 ${w.phase}\n`+w.days.filter(d=>d.type!=='none').map(d=>` ${mdd(new Date(d.date))}(${DOW[dow0(new Date(d.date))]}) ${d.type==='rest'?'휴식':d.title}${d.done?' ✓':''}`).join('\n'))].join('\n');
+if($('copyMd')) $('copyMd').onclick=async()=>{ const z=zones(); const txt=[`[${P.target.name}] ${P.target.date} ${P.target.event} 목표 ${fmtT(P.goalSec)} (${fmtP(z.mp)}/km)`,'',...P.weeks.map(w=>`${w.no}주 ${w.phase}\n`+w.days.filter(d=>d.type!=='none').map(d=>` ${mdd(new Date(d.date))}(${DOW[dow0(new Date(d.date))]}) ${d.type==='rest'?'휴식':d.title}${d.done?' ✓':''}`).join('\n'))].join('\n');
   try{ await navigator.clipboard.writeText(txt); toast('복사했어요'); }catch(e){ sheet(`<h3>아래 글을 길게 눌러 복사하세요</h3><textarea class="in" rows="12" readonly>${esc(txt)}</textarea><div class="acts"><button class="btn" type="button" id="sCancel">닫기</button></div>`,()=>{ $('sCancel').onclick=closeSheet; }); } };
 $('makeBtn').onclick=makePlan;
 // ===================== 페이스 계산기 (주간 운동 앱 계산기 이식) =====================
