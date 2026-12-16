@@ -348,6 +348,11 @@
   .segs .k-W,.segs .k-C{background:#EAF0F6!important} .segs .k-I{background:#FCE7E2!important; color:#B23A26!important} .segs .k-T{background:#FBEEDC!important; color:#9A5D0E!important} .segs .k-M{background:#EFE8F8!important; color:#5E3B95!important} .segs .k-L{background:#E5EEF8!important; color:#24507F!important} .segs .k-R{background:#EAF4EC!important}
   .cc-t tr.rep-h td{background:#FCF4F1; font-size:12px; padding:5px 6px}
 .sg-row{display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; background:#F1F4F9; border-radius:10px; padding:8px 10px; font-size:13.5px; margin-bottom:6px}
+  .aicmp-bg{position:fixed; inset:0; background:rgba(20,24,32,.5); z-index:3000; display:flex; align-items:flex-end; justify-content:center}
+  .aicmp{background:#fff; width:100%; max-width:560px; max-height:86vh; overflow:auto; border-radius:18px 18px 0 0; padding:16px} .aicmp h3{margin:0 0 6px; font-size:17px} .aicmp .sub{margin:0 0 10px; font-size:13.5px; color:#6B6459}
+  .aicmp-acts{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px}
+  .as-same{display:flex; align-items:center; gap:8px; font-size:14px; font-weight:600; margin:2px 0 10px; cursor:pointer} .as-same span{font-weight:400; color:var(--sub); font-size:12.5px} .as-same input{width:18px; height:18px}
+  .ai-cmp-r{display:flex; gap:10px; align-items:flex-start; padding:10px; border:1px solid #E8E2D8; border-radius:10px; margin-bottom:6px; cursor:pointer} .ai-cmp-r input{width:18px; height:18px; margin-top:2px} .ai-cmp-r .v{font-size:13px; margin-top:3px; word-break:break-all} .ai-cmp-r .v span{display:inline-block; min-width:34px; font-size:11px; font-weight:700; color:var(--sub); margin-right:4px} .ai-cmp-r .v.ai span{color:#1E6FD9}
   .rd-head{display:flex; flex-wrap:wrap; gap:8px; align-items:center; font-size:13.5px; color:var(--sub); margin-bottom:6px} .rd-head b{color:var(--ink); font-size:16px}
   .rd-desc{white-space:pre-line; font-size:14px; line-height:1.6; background:#FAF8F4; border-radius:10px; padding:10px 12px}
   .rd-act{border:1px solid #E8E2D8; border-radius:12px; margin-top:12px} .rd-act summary{padding:11px 12px; font-size:14px; cursor:pointer; min-height:44px} .rd-act>div{padding:0 12px 12px}
@@ -3691,6 +3696,10 @@ document.getElementById('entrySubmit').addEventListener('click', async ()=>{
 let raceFormMode = 'add'; // 'add' | 'edit'
 let raceFormEditingId = null;
 let rfEventSchedules = {}; // { '10K': {start,end,type}, ... } - AI가 채우거나 기존 대회에서 불러옴
+// 종목별 신청 기간이 같은지 (기본: 같음 → 한 번만 입력). null이면 지금 값으로 판단
+let rfSameSched = null;
+const schedKey_=s=>[s&&s.start||'',s&&s.startTime||'',s&&s.end||'',s&&s.endTime||'',s&&s.note||''].join('|');
+function rfSchedSame_(evs){ const ks=[...new Set(evs.map(ev=>schedKey_(rfEventSchedules[ev])).filter(k=>k!=='||||'))]; return ks.length<=1; }
 
 function fmtShortDate_(d){
   const m = String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);   // 날짜만 있으면 폰 시간대와 상관없이 그 날짜로
@@ -3706,10 +3715,13 @@ function renderRfApplyStatusEditor_(){
     el.innerHTML = `<div class="apply-status-note">먼저 종목을 입력해주세요</div>`;
     return;
   }
-  el.innerHTML = events.map(ev=>{
-    const s = rfEventSchedules[ev] || {};
+  if(rfSameSched===null) rfSameSched = rfSchedSame_(events);
+  const same = rfSameSched && events.length>1;
+  const head = events.length>1 ? `<label class="as-same"><input type="checkbox" id="rfSameSched" ${same?'checked':''}> 모든 종목 신청 기간이 같아요 <span>(한 번만 입력)</span></label>` : '';
+  const list = same ? [{ev:'__all__', s:rfEventSchedules[events.find(e=>schedKey_(rfEventSchedules[e])!=='||||')||events[0]]||{}, lab:'전 종목 · '+events.map(eventLabel_).join(' · ')}] : events.map(ev=>({ev, s:rfEventSchedules[ev]||{}, lab:eventLabel_(ev)}));
+  el.innerHTML = head + list.map(({ev,s,lab})=>{
     return `<div class="apply-status-event-block" data-event="${escapeHtml(ev)}">
-      <div class="apply-status-event-title">${escapeHtml(eventLabel_(ev))}</div>
+      <div class="apply-status-event-title">${escapeHtml(lab)}</div>
       <div class="apply-dt-row">
         <label>신청</label>
         <input type="date" class="as-start-date" value="${escapeHtml(s.start||'')}">
@@ -3723,12 +3735,15 @@ function renderRfApplyStatusEditor_(){
       <input type="text" class="as-note" placeholder="비고 (선택)" value="${escapeHtml(s.note||'')}">
     </div>`;
   }).join('');
+  const cb=document.getElementById('rfSameSched'); if(cb) cb.onchange=()=>{ collectRfEventSchedules_(); rfSameSched=cb.checked; renderRfApplyStatusEditor_(); };
 }
 
 // 폼을 그대로 제출/전환하기 전에, 화면에 입력된 최신 값을 rfEventSchedules에 반영
 function collectRfEventSchedules_(){
   document.querySelectorAll('#rfApplyStatusEditor .apply-status-event-block').forEach(block=>{
     const ev = block.dataset.event;
+    if(ev==='__all__'){ const v={ status:'', start:block.querySelector('.as-start-date').value, startTime:block.querySelector('.as-start-time').value, end:block.querySelector('.as-end-date').value, endTime:block.querySelector('.as-end-time').value, note:block.querySelector('.as-note').value.trim() };
+      collectEventSlotValues_().forEach(e=>{ rfEventSchedules[e]={...v}; }); return; }   // 전 종목 같은 기간
     rfEventSchedules[ev] = {
       status: '',   // 상태는 날짜로 자동 계산
       start: block.querySelector('.as-start-date').value,
@@ -3862,7 +3877,7 @@ function openRaceFormForAdd(){
   document.getElementById('rfLink').value = '';
   document.getElementById('rfApplyUrl').value = '';
   document.getElementById('rfMemo').value = '';
-  rfEventSchedules = {};
+  rfEventSchedules = {}; rfSameSched = null;
   renderRfApplyStatusEditor_();
   open_('raceFormOverlay');
   requestAnimationFrame(()=>autoResizeTextarea(document.getElementById('rfMemo')));
@@ -3885,7 +3900,7 @@ function openRaceFormForEdit(race){
   document.getElementById('rfLink').value = race.link || '';
   document.getElementById('rfApplyUrl').value = race.applyUrl || '';
   document.getElementById('rfMemo').value = race.memo || '';
-  { const raw = race.schedLocal || race.eventSchedules; rfEventSchedules = (raw && typeof raw==='object') ? JSON.parse(JSON.stringify(raw)) : {}; }   // 편집은 현지 시각 그대로
+  { const raw = race.schedLocal || race.eventSchedules; rfEventSchedules = (raw && typeof raw==='object') ? JSON.parse(JSON.stringify(raw)) : {}; rfSameSched = null; }   // 편집은 현지 시각 그대로
   renderRfApplyStatusEditor_();
   open_('raceFormOverlay');
   requestAnimationFrame(()=>autoResizeTextarea(document.getElementById('rfMemo')));
@@ -3975,6 +3990,11 @@ document.getElementById('rfAutoFillBtn').addEventListener('click', async ()=>{
   const qYear = isUrl ? 0 : (()=>{ let m=input.match(/(?:^|\D)(20\d{2})(?:\D|$)/); if(m) return +m[1]; m=input.match(/(?:^|\D)(\d{2})\s*년/); return m?2000+(+m[1]):0; })();
 
   const btn = document.getElementById('rfAutoFillBtn');
+  // 직접 입력해 둔 값: 검색에 참고로 보내고, AI 결과와 다르면 바꿀지 물어봄 (빈 칸은 그냥 채움)
+  collectRfEventSchedules_();
+  const V=id=>document.getElementById(id).value.trim();
+  const mine={ raceName:V('rfName'), raceDate:V('rfDate'), time:readRaceTimeInput_(), place:V('rfPlace'), applyType:V('rfApplyType'), applyUrl:V('rfApplyUrl'), link:V('rfLink'), events:collectEventSlotValues_(), sched:JSON.parse(JSON.stringify(rfEventSchedules)) };
+  const hints=[mine.raceName&&`대회명 ${mine.raceName}`, mine.raceDate&&`날짜 ${mine.raceDate}`, mine.time&&`출발 ${mine.time}`, mine.place&&`장소 ${mine.place}`, mine.events.length&&`종목 ${mine.events.join(', ')}`, mine.link&&`홈페이지 ${mine.link}`, mine.applyUrl&&`신청 사이트 ${mine.applyUrl}`, mine.applyType&&`신청 방식 ${mine.applyType}`].filter(Boolean).join(' · ');
   btn.disabled = true;
   btn.classList.add('btn-loading');
 
@@ -3992,12 +4012,12 @@ document.getElementById('rfAutoFillBtn').addEventListener('click', async ()=>{
       return;
     }
     stop = startDotsCycle_(btn, '🤖 AI가 분석하는 중');
-    res = await apiPost('analyzeRaceText', { user: state.user, text: pageRes.text });
+    res = await apiPost('analyzeRaceText', { user: state.user, text: pageRes.text, hints });
     stop();
   }else{
     // 구글 검색 그라운딩은 AI 호출 하나로 검색+정리가 한번에 일어나서 세부 단계를 알 수 없음 - 있지도 않은 단계를 지어내지 않고 하나의 문구로 표시
     const stop = startDotsCycle_(btn, '🔍 AI가 검색하는 중');
-    res = await apiPost('fetchRaceInfoByName', { user: state.user, raceName: input, year: qYear });
+    res = await apiPost('fetchRaceInfoByName', { user: state.user, raceName: input, year: qYear, hints });
     stop();
   }
 
@@ -4008,23 +4028,28 @@ document.getElementById('rfAutoFillBtn').addEventListener('click', async ()=>{
   if(res.yearMiss) toast(`${res.yearMiss}년 대회 날짜·신청 일정은 아직 못 찾았어요 (다른 해 정보는 넣지 않았어요)`);
 
   const d = normalizeAiResult_(res.data);
-  if(d.raceName) document.getElementById('rfName').value = d.raceName;
-  if(d.raceDate) document.getElementById('rfDate').value = d.raceDate;
-  if(d.time) fillRaceTimeInput_(d.time);
-  if(d.place) document.getElementById('rfPlace').value = d.place;
+  const conflicts=[];   // [label, 내 값, AI 값, 바꾸는 함수]
+  const field=(lab, cur, ai, set, same)=>{ if(!ai) return; if(!cur){ set(ai); return; } if(same?same(cur,ai):String(cur).trim()===String(ai).trim()) return; conflicts.push([lab, cur, ai, ()=>set(ai)]); };
+  field('대회명', mine.raceName, d.raceName, v=>document.getElementById('rfName').value=v);
+  field('날짜', mine.raceDate, d.raceDate, v=>document.getElementById('rfDate').value=v);
+  field('출발 시각', mine.time, d.time&&aiTime_(d.time), v=>fillRaceTimeInput_(v));
+  field('장소', mine.place, d.place, v=>document.getElementById('rfPlace').value=v);
+  field('신청 방식', mine.applyType, d.applyType, v=>document.getElementById('rfApplyType').value=v);
+  field('신청 사이트', mine.applyUrl, d.applyUrl, v=>document.getElementById('rfApplyUrl').value=v);
+  field('홈페이지', mine.link, isUrl?input:d.link, v=>document.getElementById('rfLink').value=v);
+  field('종목', mine.events.join(', '), d.events.join(', '), ()=>{ document.getElementById('rfEventCount').value=d.events.length; renderEventSlots(d.events.length, d.events); },
+    (a,b)=>a.split(', ').sort().join()===b.split(', ').sort().join());
   { const tz = d.tz || guessTz_({place: document.getElementById('rfPlace').value, raceName: document.getElementById('rfName').value}); if(tz) setRfTz_(sameAsSeoul_(tz, document.getElementById('rfDate').value) ? '' : tz); }
-  if(d.applyType) document.getElementById('rfApplyType').value = d.applyType;
-  if(d.events.length){
-    document.getElementById('rfEventCount').value = d.events.length;
-    renderEventSlots(d.events.length, d.events);
-  }
-  document.getElementById('rfLink').value = isUrl ? input : (d.link || '');
-  if(d.applyUrl) document.getElementById('rfApplyUrl').value = d.applyUrl;
+  // 신청 기간: 빈 종목은 채우고, 입력해 둔 종목과 다르면 물어봄
   const evs = collectEventSlotValues_();
-  const rfTzNow_ = ()=>document.getElementById('rfTz').value || guessTz_({place:document.getElementById('rfPlace').value, raceName:document.getElementById('rfName').value});
   const got = mapSchedulesToEvents_(d.eventSchedules, evs);
-  if(Object.keys(got).length) rfEventSchedules = {...rfEventSchedules, ...got}; // 찾은 종목만 바꿈 (못 찾은 종목은 기존 입력 유지)
-  renderRfApplyStatusEditor_();
+  const fmtS=s=>s?`${s.start||'?'}${s.startTime?' '+s.startTime:''} ~ ${s.end||'?'}${s.endTime?' '+s.endTime:''}`:'';
+  Object.keys(got).forEach(ev=>{ const cur=mine.sched[ev]; if(!cur||!(cur.start||cur.end)) rfEventSchedules[ev]=got[ev];
+    else if(schedKey_(cur)!==schedKey_(got[ev])) conflicts.push([`신청 기간 · ${eventLabel_(ev)}`, fmtS(cur), fmtS(got[ev]), ()=>{ rfEventSchedules[ev]=got[ev]; }]); });
+  { const sc=conflicts.filter(c=>c[0].startsWith('신청 기간 · ')); if(sc.length>1 && sc.every(c=>c[1]===sc[0][1]&&c[2]===sc[0][2])){   // 종목마다 같은 차이면 한 줄로
+      const fns=sc.map(c=>c[3]); conflicts.splice(0,conflicts.length,...conflicts.filter(c=>!sc.includes(c)),['신청 기간 · 전 종목', sc[0][1], sc[0][2], ()=>fns.forEach(f=>f())]); } }
+  rfSameSched=null; renderRfApplyStatusEditor_();
+  if(conflicts.length) await askAiReplace_(conflicts);
 
   // 신청 정보(방식·신청 사이트·종목별 기간) 중 빈 것이 있으면 검색으로 한 번 더 찾아 채움
   const missing = ()=>{ const e=collectEventSlotValues_(); return !document.getElementById('rfApplyType').value || !document.getElementById('rfApplyUrl').value.trim() || e.some(ev=>{ const s=rfEventSchedules[ev]||{}; return !(s.start||s.end); }); };
@@ -4047,6 +4072,17 @@ document.getElementById('rfAutoFillBtn').addEventListener('click', async ()=>{
   }
   toast('AI가 정보를 채웠어요 - 확인 후 저장해주세요'+note);
 });
+// 직접 입력한 값과 AI 결과가 다를 때: 항목마다 AI 값으로 바꿀지 고르게 함 (기본은 내 값 유지)
+function askAiReplace_(list){ return new Promise(done=>{
+  const bg=document.createElement('div'); bg.className='aicmp-bg';
+  bg.innerHTML=`<div class="aicmp" role="dialog" aria-label="AI 결과 비교"><h3>직접 입력한 값과 AI 결과가 달라요</h3>
+    <p class="sub">AI 값으로 바꿀 항목만 고르세요. 고르지 않은 항목은 직접 입력한 값 그대로예요.</p>
+    <div class="ai-cmp">${list.map(([lab,cur,ai],i)=>`<label class="ai-cmp-r"><input type="checkbox" data-i="${i}"><div><b>${escapeHtml(lab)}</b><div class="v"><span>내 값</span>${escapeHtml(cur)}</div><div class="v ai"><span>AI</span>${escapeHtml(ai)}</div></div></label>`).join('')}</div>
+    <div class="aicmp-acts"><button class="btn" type="button" data-a="keep">모두 내 값 유지</button><button class="btn pri" type="button" data-a="go">고른 항목 AI로 바꾸기</button></div></div>`;
+  document.body.appendChild(bg);
+  bg.addEventListener('click',e=>{ const b=e.target.closest('[data-a]'); if(!b&&e.target!==bg) return;
+    if(b&&b.dataset.a==='go'){ const sel=[...bg.querySelectorAll('input:checked')].map(x=>+x.dataset.i); sel.forEach(i=>list[i][3]()); if(sel.length) toast(`${sel.length}개 항목을 AI 값으로 바꿨어요`); }
+    bg.remove(); rfSameSched=null; renderRfApplyStatusEditor_(); done(); }); }); }
 // AI가 준 종목별 신청 기간의 이름(풀·Full·42.195km 등)을 이 대회 종목 칸 이름에 맞춤
 // 현지 날짜·시각 → 한국 날짜·시각 (AI는 공식 사이트의 현지 시각 그대로 주고, 저장은 한국 시간으로)
 function localToKst_(ymd, hm, tz){
@@ -5103,7 +5139,7 @@ async function pushSelfHeal_(){ if(!state.user || Date.now()-PUSH_HEAL_AT_<60000
   if(pushEnv_()!=='ok') return; const perm=await pushPermCheck_(); if(perm!=='granted'){ updateAlertBtn_(); return; }
   const s=pushLocal_(); let sub=null; try{ const reg=await navigator.serviceWorker.ready; sub=await reg.pushManager.getSubscription(); }catch(e){}
   if(s && s.token && sub && s.name===state.user){ updateAlertBtn_(); return; }
-  if(!s && want!=='1') { updateAlertBtn_(); return; }   // 한 번도 켠 적 없는 기기는 그대로
+  // 저장 데이터가 지워졌어도(앱 업데이트·캐시 정리) 이 기기에서 알림을 허용해 둔 상태면 그대로 다시 등록 — 직접 끈 경우(want=0)만 빼고
   try{ const cfg=await pushCfg_(); if(!cfg.enabled) return; const token=await pushToken_(cfg); if(!token) return;
     const r=await apiPost('savePushToken',{name:state.user, token, ua:navigator.userAgent});
     if(r&&r.ok){ localStorage.setItem(PUSH_LS_, JSON.stringify({token, name:state.user, day:ymdLocal_(new Date()), ctx:pushCtx_()})); localStorage.setItem(PUSH_WANT_,'1'); }
