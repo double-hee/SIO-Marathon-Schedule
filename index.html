@@ -2434,7 +2434,11 @@ function statusTagHtml_(status){
   return status ? `<span class="apply-status-tag ${statusTagClass_(status)}">${escapeHtml(status)}</span>` : '';
 }
 // 신청 기간 비교용 키 — 표기 차이(2026.1.5 / 9:00 / 09:00:00)는 같은 값으로 봄
-const apD_=v=>{ const m=String(v||'').trim().match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})/); return m?`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`:String(v||'').trim(); };
+const apD_=v=>{ const t=String(v||'').trim(); if(!t) return '';
+  const m=t.match(/^(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/);
+  if(m && !/T\d|\d:\d/.test(t.slice(m[0].length))) return `${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`;
+  const d=new Date(t); if(isNaN(d)) return t;   // 시각이 붙은 날짜(2027-01-13T15:00:00Z 등)는 한국 날짜로
+  return new Date(d.getTime()+9*36e5).toISOString().slice(0,10); };
 const apT_=v=>{ const m=String(v||'').trim().match(/^(\d{1,2}):(\d{2})/); return m?`${m[1].padStart(2,'0')}:${m[2]}`:''; };
 const apKey_=s=>s?[apD_(s.start),apT_(s.startTime),apD_(s.end),apT_(s.endTime)].join('|'):'|||';
 function renderApplyPeriodHtml_(race, eventsForRace){
@@ -2448,7 +2452,8 @@ function renderApplyPeriodHtml_(race, eventsForRace){
   if(!openData.length) return '';
 
   const first = sched[openData[0]];
-  const allSame = openData.every(ev=>apKey_(sched[ev])===apKey_(first));
+  const firstRow = applyRowHtml_(first, race, '');
+  const allSame = openData.every(ev=>apKey_(sched[ev])===apKey_(first) || applyRowHtml_(sched[ev], race, '')===firstRow);   // 화면에 보이는 줄이 같으면 한 줄로
   if(allSame){
     const h = applyRowHtml_(first, race, '');
     return h ? `<div class="apply-period-row">${h}</div>` : '';
