@@ -2422,6 +2422,10 @@ function applyTagStatus_(s, applyType){
 function statusTagHtml_(status){
   return status ? `<span class="apply-status-tag ${statusTagClass_(status)}">${escapeHtml(status)}</span>` : '';
 }
+// 신청 기간 비교용 키 — 표기 차이(2026.1.5 / 9:00 / 09:00:00)는 같은 값으로 봄
+const apD_=v=>{ const m=String(v||'').trim().match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})/); return m?`${m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`:String(v||'').trim(); };
+const apT_=v=>{ const m=String(v||'').trim().match(/^(\d{1,2}):(\d{2})/); return m?`${m[1].padStart(2,'0')}:${m[2]}`:''; };
+const apKey_=s=>s?[apD_(s.start),apT_(s.startTime),apD_(s.end),apT_(s.endTime)].join('|'):'|||';
 function renderApplyPeriodHtml_(race, eventsForRace){
   const sched = (race.eventSchedules && typeof race.eventSchedules==='object') ? race.eventSchedules : {};
   const applyType = race.applyType || '';
@@ -2433,10 +2437,7 @@ function renderApplyPeriodHtml_(race, eventsForRace){
   if(!openData.length) return '';
 
   const first = sched[openData[0]];
-  const allSame = openData.every(ev=>{
-    const s = sched[ev];
-    return s.start===first.start && s.startTime===first.startTime && s.end===first.end && s.endTime===first.endTime;
-  });
+  const allSame = openData.every(ev=>apKey_(sched[ev])===apKey_(first));
   if(allSame){
     const h = applyRowHtml_(first, race, '');
     return h ? `<div class="apply-period-row">${h}</div>` : '';
@@ -6937,7 +6938,7 @@ function renderApplyStatusViewOnly_(race, editorElId){
   const groups=[];
   events.forEach(ev=>{
     const s=sched[ev]||{}; if(!s.start && !s.end && !s.status && !s.note) return;
-    const key=[s.start,s.startTime,s.end,s.endTime,s.status,s.note].join('|');
+    const key=[apKey_(s), (s.start||s.end)?'':(s.status||''), String(s.note||'').trim()].join('|');   // 날짜가 있으면 예전 상태값은 무시
     const g=groups.find(x=>x.key===key); if(g) g.events.push(ev); else groups.push({key, s, events:[ev]});
   });
   const period = groups.map(g=>{
@@ -6965,13 +6966,16 @@ function renderApplyStatusEditForm_(race, editorElId, overrideData){
   const currentApplyType = (overrideData && overrideData.applyType !== undefined) ? overrideData.applyType : (race.applyType || '');
   const typeOptions = ['','선착순','추첨'].map(v=>`<option value="${v}" ${currentApplyType===v?'selected':''}>${v||'미정'}</option>`).join('');
 
-  const eventRows = events.map(ev=>{
-    const override = overrideData && overrideData.events && overrideData.events[ev];
-    const s = override || sched[ev] || {};
+  const srcOf=ev=>(overrideData && overrideData.events && overrideData.events[ev]) || sched[ev] || {};
+  const filled=events.filter(ev=>{ const s=srcOf(ev); return s.start||s.end||s.note; });
+  const keyN=s=>apKey_(s)+'|'+String(s.note||'').trim();
+  const same = (overrideData && typeof overrideData.same==='boolean') ? overrideData.same : (events.length>1 && new Set(filled.map(ev=>keyN(srcOf(ev)))).size<=1);
+  const rowsOf = same && events.length>1 ? [{ev:'__all__', s:srcOf(filled[0]||events[0]), lab:'전 종목 · '+events.map(eventLabel_).join(' · ')}] : events.map(ev=>({ev, s:srcOf(ev), lab:eventLabel_(ev)}));
+  const eventRows = rowsOf.map(({ev, s, lab})=>{
     const statusVal = s.status || '';
     const statusOptions = ['','신청예정','신청중','마감'].map(v=>`<option value="${v}" ${statusVal===v?'selected':''}>${v||'자동 (날짜 기준)'}</option>`).join('');
     return `<div class="apply-status-event-block" data-event="${escapeHtml(ev)}">
-      <div class="apply-status-event-title">${escapeHtml(eventLabel_(ev))}</div>
+      <div class="apply-status-event-title">${escapeHtml(lab)}</div>
       <div class="apply-dt-row">
         <label>상태</label>
         <select class="as-status">${statusOptions}</select>
@@ -7000,7 +7004,22 @@ function renderApplyStatusEditForm_(race, editorElId, overrideData){
       <label>신청 사이트</label>
       <input class="as-apply-url" type="url" placeholder="https://... (접수하는 페이지)" value="${escapeHtml(curUrl)}">
     </div>
+    ${events.length>1?`<label class="as-same"><input type="checkbox" class="as-same-chk" ${same?'checked':''}> 모든 종목 신청 기간이 같아요 (한 번만 입력)</label>`:''}
     ${eventRows}`;
+  const chk=el.querySelector('.as-same-chk');
+  if(chk) chk.addEventListener('change', ()=>{   // 지금 입력한 값을 그대로 옮겨서 다시 그림
+    const cur=readApplyBlocks_(el, events), ov={ applyType: el.querySelector('.as-apply-type').value, applyUrl: el.querySelector('.as-apply-url').value, events: cur, same: chk.checked };
+    renderApplyStatusEditForm_(race, editorElId, ov);
+  });
+}
+function readApplyBlocks_(el, events){
+  const out={};
+  el.querySelectorAll('.apply-status-event-block').forEach(block=>{
+    const v={ status:(block.querySelector('.as-status')||{value:''}).value||'', start:block.querySelector('.as-start-date').value, startTime:block.querySelector('.as-start-time').value,
+      end:block.querySelector('.as-end-date').value, endTime:block.querySelector('.as-end-time').value, note:block.querySelector('.as-note').value.trim() };
+    if(block.dataset.event==='__all__') events.forEach(e=>{ out[e]={...v}; }); else out[block.dataset.event]=v;
+  });
+  return out;
 }
 
 function handleEditApplyStatusClick_(editorElId, actionsElId){
@@ -7076,18 +7095,8 @@ async function handleSaveApplyStatusClick_(editorElId, btnId, actionsElId){
   const editorEl = document.getElementById(editorElId);
   const applyType = editorEl.querySelector('.as-apply-type').value;
   const applyUrl = (editorEl.querySelector('.as-apply-url')||{value:''}).value.trim();
-  const eventSchedules = {};
-  editorEl.querySelectorAll('.apply-status-event-block').forEach(block=>{
-    const ev = block.dataset.event;
-    eventSchedules[ev] = {
-      status: '',   // 상태는 날짜로 자동 계산
-      start: block.querySelector('.as-start-date').value,
-      startTime: block.querySelector('.as-start-time').value,
-      end: block.querySelector('.as-end-date').value,
-      endTime: block.querySelector('.as-end-time').value,
-      note: block.querySelector('.as-note').value.trim()
-    };
-  });
+  const eventSchedules = readApplyBlocks_(editorEl, getEventOptionsForRace_(race));
+  Object.values(eventSchedules).forEach(v=>{ v.status=''; });   // 상태는 날짜로 자동 계산
 
   const btn = document.getElementById(btnId);
   btn.disabled = true; btn.textContent = '저장 중…';
