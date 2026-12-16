@@ -1443,11 +1443,14 @@
     <button class="btn pri block" type="button" id="makeBtn" style="height:48px; font-size:15px">훈련 계획 만들기</button>
     <button class="info-link" type="button" data-guide="goal"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 7.2v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="4.9" r=".95" fill="currentColor"/></svg>계획은 어떻게 계산하나요?</button>
       <div class="card" id="freeExecCard" hidden>
-      <div class="card-h"><h3>⌚ 목표 없이 실시 분석</h3><span class="ai-when" id="aiWhen-fea"></span></div>
+      <div class="card-h"><h3>⌚ 가민 연결 · 실시 분석</h3><span class="ai-when" id="aiWhen-fea"></span></div>
+      <div id="feaGm"></div>
+      <div id="feaBody">
       <p class="sub" style="margin:0 0 10px">대회 목표를 정하지 않아도 가민 러닝 기록만으로 지금 상태와 부상·과훈련 위험, 다음 훈련 조언을 받아요.</p>
       <div class="per-chips" id="feaPer" style="margin-bottom:10px"></div>
       <button class="btn block pri" type="button" id="feaGo">실시 분석 받기</button>
       <div id="feaRes"></div>
+      </div>
     </div>
   </div>
 
@@ -2577,7 +2580,7 @@ async function loadAll(background){
     state.members = data.members || [];
     state.inactiveMembers = data.inactiveMembers || [];
     state.admins = data.admins || [];
-    state.garmin = data.garmin || [];
+    state.garmin = data.garmin || []; setTimeout(()=>{ if(window.renderFreeExec_) window.renderFreeExec_(); },0);
     state.garminClient = data.garminClient || '';
     state.suggestLatest = data.suggestLatest || '';
     state.trkEv = data.trkEv || {};
@@ -4758,7 +4761,7 @@ async function garminSync_(manual){
     const msg=[recs.length?`대회 기록 ${recs.join(', ')}`:'', logs?`훈련 일지 ${logs}일`:''].filter(Boolean).join(' · ');
     if(msg) toast(`⌚ 가민 기록으로 채웠어요: ${msg}`); else if(manual) toast('⌚ 새로 들어온 가민 기록이 없어요');
   }finally{
-    GM_BUSY_=false; if(window.tpRenderLog) window.tpRenderLog();
+    GM_BUSY_=false; if(window.tpRenderLog) window.tpRenderLog(); if(window.renderFreeExec_) window.renderFreeExec_();
     const b2=document.getElementById('gmSyncBtn'); if(b2){ b2.disabled=false; b2.textContent='지금 동기화'; }
   }
 }
@@ -4788,7 +4791,7 @@ function garminHandleReturn_(){
   apiPost('garminConnect',{name:state.user, code:q.get('code'), verifier:pk.verifier, redirectUri:gmRedirect_()}).then(r=>{
     if(r&&r.ok){ state.garmin=r.garmin||[...(state.garmin||[]),state.user]; if(!state.garmin.includes(state.user)) state.garmin.push(state.user);
       try{ localStorage.setItem('sio-garmin-linkstate', JSON.stringify({user:state.user, on:true, at:Date.now()})); }catch(e){}
-      saveCachedData(); toast('⌚ 가민을 연결했어요. 이제부터 달린 기록이 자동으로 들어와요'); if(window.tpRenderLog) window.tpRenderLog(); if(window.tpRenderWeeks) window.tpRenderWeeks(); }
+      saveCachedData(); toast('⌚ 가민을 연결했어요. 이제부터 달린 기록이 자동으로 들어와요'); if(window.tpRenderLog) window.tpRenderLog(); if(window.tpRenderWeeks) window.tpRenderWeeks(); if(window.renderFreeExec_) window.renderFreeExec_(); }
     else alert('가민 연결 실패'+(r&&r.error?`\n${r.error}`:''));
   });
   return true;
@@ -4798,7 +4801,7 @@ async function garminDisconnect_(){
   const r=await apiPost('garminDisconnect',{name:state.user});
   if(r&&r.ok){ state.garmin=(r.garmin||[]).filter(n=>n!==state.user);
     try{ localStorage.setItem('sio-garmin-linkstate', JSON.stringify({user:state.user, on:false, at:Date.now()})); }catch(e){}
-    saveCachedData(); toast('가민 연결을 끊었어요'); if(window.tpRenderLog) window.tpRenderLog(); if(window.tpRenderWeeks) window.tpRenderWeeks(); }
+    saveCachedData(); toast('가민 연결을 끊었어요'); if(window.tpRenderLog) window.tpRenderLog(); if(window.tpRenderWeeks) window.tpRenderWeeks(); if(window.renderFreeExec_) window.renderFreeExec_(); }
   else toast('연결을 끊지 못했어요');
 }
 window.garminDisconnect_=garminDisconnect_;
@@ -9974,8 +9977,13 @@ function tpShowSetupFresh(){
 const FEA_PER=[[7,'1주'],[14,'2주'],[28,'4주'],[56,'8주'],[84,'12주']];
 let feaDays=(()=>{ try{ return +localStorage.getItem('sio-fea-days')||28; }catch(e){ return 28; } })();
 const feaKey_=()=>'sio-fea-'+ME, feaOkKey_=()=>'sio-gmai-free-'+ME;
+// 목표 대회가 없어도: 가민 연결·동기화·연결 끊기 + 가민 기록 실시 분석
 function renderFreeExec_(){
-  const card=$('freeExecCard'); if(!card) return; const on=(state.garmin||[]).includes(ME); card.hidden=!on; if(!on) return;
+  const card=$('freeExecCard'); if(!card) return; const on=(state.garmin||[]).includes(ME); card.hidden=!ME||!(on||state.garminClient); if(card.hidden) return;
+  const t=window.garminLastSync_&&window.garminLastSync_(), g=$('feaGm');
+  g.innerHTML=on?`<p class="sub" style="margin:0 0 8px">⌚ 가민 연결됨${t?` · 마지막 동기화 ${t}`:''}</p><div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px"><button class="btn sm" type="button" data-gm="sync" id="gmSyncBtn">지금 동기화</button><button class="btn sm" type="button" data-gm="off">연결 끊기</button></div>`
+    :`<p class="sub" style="margin:0 0 10px">가민을 연결하면 목표 대회를 정하지 않아도 달린 기록으로 실시 분석(지금 상태·부상 위험·다음 훈련 조언)을 받을 수 있어요. 나중에 훈련 계획을 만들면 기록이 훈련 일지에도 자동으로 들어가요.</p><button class="btn block pri" type="button" data-gm="connect">가민 연결</button>`;
+  g.onclick=gmBarClick_; $('feaBody').hidden=!on; if(!on) return;
   $('feaPer').innerHTML=FEA_PER.map(([d,l])=>`<button type="button" class="chip${d===feaDays?' on':''}" data-d="${d}">${l}</button>`).join('');
   let a=null; try{ a=JSON.parse(localStorage.getItem(feaKey_())||'null'); }catch(e){}
   const out=$('feaRes'); aiWhen_('fea', a&&a.result?a.at:null); if(!a||!a.result){ out.innerHTML=''; return; } const r=a.result;
@@ -10163,6 +10171,7 @@ function gmDetailText_(a, mx, hb){
   return parts.join(' | ').slice(0,700);
 }
 window.tpRenderWeeks=()=>{ if(P && !$('plan').hidden && tab==='week') renderWeeks(); };
+window.renderFreeExec_=()=>{ if(!$('setup').hidden) renderFreeExec_(); };
 window.tpRenderLog=()=>{ if(P && !$('plan').hidden && tab==='log') renderLog(); };
 // 계산기 버튼: 로그인한 뒤 모든 화면에서 보임. 지금 화면 제목 줄(내 대회 / 대회 전체) 오른쪽에 붙어 있다가
 // 제목 줄이 스크롤로 화면 위로 사라지면 화면 맨 위에 고정. 팝업(z 50 이상)이 열리면 그 뒤에 가려짐
