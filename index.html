@@ -8368,10 +8368,21 @@ function makePlan(){
   if(recs.length){ let ws=0,tw=0; recs.forEach(r=>{ const p=r.sec*Math.pow(dist/r.km,1.06), sim=Math.abs(r.km-dist)<.01?1.35:Math.abs(r.km-dist)<=22?1.15:.95, w=sim*recencyW(r.date); ws+=p*w; tw+=w; lines.push(`${r.lab} <b>${fmtT(r.sec)}</b>${r.date?` (${r.date.slice(2).replace(/-/g,'.')}${r.raceName?' '+esc(r.raceName):''})`:''}`); }); pred=ws/tw; }
   else pred=dist*(mk>=300?265:mk>=220?285:mk>=150?310:mk>=80?340:375);
   const vf=!recs.length?1:(dist>=40?(mk>=280?.995:mk>=200?1.02:mk>=130?1.05:1.09):(mk>=160?.995:1.02));
-  const real=Math.round(pred*vf), chal=Math.round(pred*(vf-.025)), safe=Math.round(pred*(vf+.035));
+  let real=Math.round(pred*vf), chal=Math.round(pred*(vf-.025)), safe=Math.round(pred*(vf+.035)), vk=null;
+  // 풀코스: 리겔은 일반 러너의 풀코스를 10분 넘게 빠르게 잡아서(Vickers & Vertosick 2016) 주간 거리를 반영한 예측을 씀
+  //  안정 = 지금 주간 거리 예측 · 추천 = 이 계획의 최고 주간 거리 예측 · 도전 = 리겔(스피드 상한)과 추천의 중간 — AI 코칭 목표 분석과 같은 기준
+  if(dist>=40){ const sub=recs.filter(r=>r.km<=21.1).sort((a,b)=>b.km-a.km||recencyW(b.date)-recencyW(a.date))[0];
+    if(sub){ const wk=mk/4.3, peak=Math.min(95,Math.max(wk*1.35,58)), rie=(()=>{ const h=recs.find(r=>r.k==='rHalf'), t=recs.find(r=>r.k==='r10');
+        if(h&&t){ const k=Math.log(h.sec/t.sec)/Math.log(21.0975/10); if(k>1&&k<1.25) return {v:h.sec*Math.pow(dist/21.0975,k), k}; } return {v:sub.sec*Math.pow(dist/sub.km,1.06), k:1.06}; })();
+      const vick=km=>{ const v=42195/(sub.sec*Math.pow(42.195/sub.km,1.07)); return 42195/(0.16018617+0.83076202*v+0.06423826*(km/1.609344/10)); };
+      let now=vick(wk), pk=vick(peak); const full=recs.find(r=>r.k==='rFull'&&recencyW(r.date)>=.82);   // 1년 안 풀코스 기록이 있으면 반반 섞음
+      if(full){ now=(now+full.sec*1.01)/2; pk=(pk+full.sec*0.985)/2; }
+      safe=Math.round(Math.max(now,pk)); real=Math.round(Math.min(now,pk)); chal=Math.round((rie.v+real)/2);
+      vk={wk, peak, now, pk, rie:rie.v, k:rie.k, sub, full}; } }
   let diag = recs.length ? `${lines.join(' · ')} 기록과 한 달 <b>${mk}km</b>를 바탕으로 계산했어요. ` : `기준 기록이 없어 한 달 <b>${mk}km</b> 달리는 양만으로 계산했어요. 10K나 하프 기록을 넣으면 더 정확해져요. `;
   const r10=recs.find(r=>r.k==='r10'), rh=recs.find(r=>r.k==='rHalf');
   if(r10&&rh&&dist>=40){ diag += (rh.sec/21.0975)/(r10.sec/10)<=1.03 ? '10K 대비 하프 페이스 유지력이 좋아 지구력 잠재력이 높아요. ' : '스피드에 비해 후반 지구력(30km 넘는 롱런)을 보강하면 기록이 많이 줄 수 있어요. '; }
+  if(vk) diag += `리겔 공식만 쓰면 <b>${fmtT(vk.rie)}</b>(스피드 상한)이지만, 주간 거리를 반영하면 지금 주 ${Math.round(vk.wk)}km로는 <b>${fmtT(vk.now)}</b>, 이 계획의 최고 주 ${Math.round(vk.peak)}km까지 올리면 <b>${fmtT(vk.pk)}</b>이에요. `;
   if(dist>=40) diag += real<10800?'지금 지표로는 <b>서브3</b>권이에요.':real<11400?'<b>3시간 10분 안쪽</b>이 현실적이고, 컨디션에 따라 서브3도 노려볼 만해요.':'30km 이후 페이스가 떨어지지 않도록 마라톤 페이스 적응이 핵심이에요.';
   const rd=recDays(dist,mk,real), roles=rolesFor(rd.days);
   const prevWeeks = P ? P.weeks : [];   // 다시 설정해도 완료한 훈련은 날짜 기준으로 그대로 이어감
@@ -9891,19 +9902,22 @@ function pcTread(b){
 const GUIDE_HTML=`<div class="guide">
 <p class="sub" style="margin:0 0 10px">훈련 계획은 아래 공식과 규칙으로 계산해요. 이론에 기반한 <b>근사 규칙</b>이라 개인차가 있고, 몸 상태에 맞춰 고쳐 쓰는 걸 전제로 해요.</p>
 <details data-g="goal"><summary><span class="no">1</span>목표 기록 예측</summary><div class="gb">
-<h5>리겔 공식</h5>한 거리 기록으로 다른 거리 완주 시간을 예측해요.
+<h5>① 리겔 공식 — 스피드 상한</h5>한 거리 기록으로 다른 거리 완주 시간을 예측해요.
 <div class="fx">예측 시간 = 기준 기록 × (목표 거리 ÷ 기준 거리)<sup>1.06</sup></div>
-<h5>기록이 여러 개일 때</h5>각 기록의 예측치에 두 가중치를 곱해 평균을 내요.
-<table><tr><th>거리 근접도</th><th>가중치</th></tr><tr><td>목표와 같은 거리</td><td class="m">1.35</td></tr><tr><td>22km 이내 차이</td><td class="m">1.15</td></tr><tr><td>그 밖</td><td class="m">0.95</td></tr></table>
-<table><tr><th>기록 날짜</th><th>가중치</th></tr><tr><td>60일 이내</td><td class="m">1.00</td></tr><tr><td>180일 이내</td><td class="m">0.92</td></tr><tr><td>1년 이내</td><td class="m">0.82</td></tr><tr><td>1년 넘음</td><td class="m">0.72</td></tr><tr><td>날짜 없음</td><td class="m">0.85</td></tr></table>
-<h5>한 달 거리로 지구력 보정</h5>리겔 공식은 그 거리를 버틸 훈련이 됐다고 가정해요. 달리는 양이 적으면 후반에 페이스가 무너지기 쉬워 보정 계수를 곱해요.
-<table><tr><th>풀코스 (한 달)</th><th>계수</th></tr><tr><td>280km 이상</td><td class="m">0.995</td></tr><tr><td>200~279km</td><td class="m">1.020</td></tr><tr><td>130~199km</td><td class="m">1.050</td></tr><tr><td>130km 미만</td><td class="m">1.090</td></tr></table>
-하프·10K: 한 달 160km 이상 <span class="m">0.995</span>, 미만 <span class="m">1.020</span>
-<h5>목표 3단계</h5>
-<table><tr><td>추천</td><td class="m">예측 × 보정 계수</td></tr><tr><td>도전</td><td class="m">예측 × (보정 계수 − 0.025)</td></tr><tr><td>안정</td><td class="m">예측 × (보정 계수 + 0.035)</td></tr></table>
+세계기록으로 만든 공식이라 일반 러너의 풀코스는 실제보다 빠르게 나와요. 일반 러너 2,303명을 조사하니 리겔 예측이 절반의 러너에게 10분 넘게 빨랐어요 (Vickers &amp; Vertosick 2016). 그래서 풀코스는 아래 ②를 중심으로 써요.
+<h5>② 주간 거리 보정 — 풀코스 (Vickers &amp; Vertosick 2016)</h5>
+<div class="fx">v = 42,195m ÷ 리겔(지수 1.07) 기록<br>예상 속도(m/s) = 0.16018617 + 0.83076202 × v + 0.06423826 × (주간 마일 ÷ 10)</div>
+기준 기록은 10K·하프 중 긴 것, 주간 거리는 한 달 거리 ÷ 4.3이에요. 검증에서 예측 오차의 가운데값이 리겔 −10분 → −1분 47초로 줄었어요.
+<h5>③ 개인 지수 — 10K와 하프 기록이 둘 다 있을 때 (Blythe &amp; Király 2016)</h5>
+<div class="fx">내 지수 k = ln(하프 기록 ÷ 10K 기록) ÷ ln(21.0975 ÷ 10)</div>
+1.06 대신 내 기록끼리로 구한 지수를 써서 스피드 상한을 더 정확하게 잡아요 (k가 1~1.25일 때).
+<h5>목표 3단계 — 풀코스</h5>
+<table><tr><td>안정</td><td class="m">지금 주간 거리로 예측 (②)</td></tr><tr><td>추천</td><td class="m">이 계획의 최고 주간 거리까지 올렸을 때 예측 (②)</td></tr><tr><td>도전</td><td class="m">스피드 상한(① 또는 ③)과 추천의 중간</td></tr></table>
+1년 안 풀코스 기록이 있으면 그 기록과 반반 섞어요. AI 코칭 → 종합 분석 1단계(목표)도 같은 기준이고, 가민·훈련 일지의 실제 기록이 쌓이면 그걸로 다시 계산해요 (최근 8주 훈련으로 예측하는 Tanda 2011 공식도 함께 보여 줘요).
+<h5>하프·10K</h5>리겔 공식 예측에 한 달 거리 보정 계수를 곱해요: 한 달 160km 이상 <span class="m">0.995</span>, 미만 <span class="m">1.020</span>. 기록이 여러 개면 거리 근접도(같은 거리 1.35 · 22km 이내 1.15 · 그 밖 0.95)와 날짜(60일 1.00 · 180일 0.92 · 1년 0.82 · 그 넘게 0.72 · 날짜 없음 0.85)로 가중 평균해요. 추천 = 예측 × 계수, 도전 = 예측 × (계수 − 0.025), 안정 = 예측 × (계수 + 0.035).
 <h5>기록이 하나도 없을 때</h5>한 달 거리만으로 기본 페이스를 정해요.
 <table><tr><th>한 달 거리</th><th>기본 페이스</th></tr><tr><td>300km 이상</td><td class="m">4:25/km</td></tr><tr><td>220~299km</td><td class="m">4:45/km</td></tr><tr><td>150~219km</td><td class="m">5:10/km</td></tr><tr><td>80~149km</td><td class="m">5:40/km</td></tr><tr><td>80km 미만</td><td class="m">6:15/km</td></tr></table>
-<span class="src">출처: Peter Riegel (1977) "Time Predicting", Runner's World · American Scientist (1981) 거리-기록 멱법칙. 보정 계수는 Jack Daniels <i>Daniels' Running Formula</i>, Pete Pfitzinger <i>Advanced Marathoning</i>의 훈련량-지구력 원칙을 동호인 수준으로 단순화한 규칙이에요.</span>
+<span class="src">출처: Peter Riegel (1977, 1981) 거리-기록 멱법칙 · A. J. Vickers &amp; E. A. Vertosick (2016) "An empirical study of race times in recreational endurance runners", BMC Sports Science, Medicine and Rehabilitation · D. Blythe &amp; F. Király (2016) 개인별 멱법칙 · G. Tanda (2011) 훈련 지표 기반 마라톤 기록 예측. 모든 공식은 평균적인 러너 기준이라 15분 안팎의 개인 오차가 있고, 날씨·코스는 반영하지 않아요.</span>
 <span class="src mine">SIO 앱에서는: 기준 기록을 내 대회 기록에서 종목마다 최근 1년 최고 기록으로 자동으로 골라요.</span>
 </div></details>
 <details data-g="zone"><summary><span class="no">2</span>훈련 페이스 구간</summary><div class="gb">
