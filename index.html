@@ -9683,16 +9683,28 @@ function rdActHtml_(a, d){ const det=a.detail||{}, sec=+(a.moveSec||a.sec)||0, k
   if(!sp.length&&!(det.laps&&det.laps.length)) h+='<div class="hint" style="margin-top:8px">가민 상세 기록(구간·심박)이 아직 없는 러닝이에요. 들어오면 km 스플릿과 랩이 그려져요.</div>';
   return h; }
 // 계획 대비 실시 변동
+// 계획 전체 예상 시간: 구간(워밍업·본 훈련·쿨다운·회복)을 각자 페이스로 더함 — 본 훈련 페이스 × 전체 거리가 아님
+function planSec_(d){ const sg=daySegs_(d), tgt=rdTarget_(d), pk=+d.km||0, zr=zones().recov; if(!sg.length) return tgt&&pk?pk*tgt.p:0;
+  const one=y=>y.m?y.m/1000*(y.pace||tgt&&tgt.p||zones().easy):y.sec||0;
+  const t=sg.reduce((acc,x)=>acc+(x.rep?x.rep*x.steps.reduce((b,y)=>b+one(y),0):one(x)),0); return t||(tgt&&pk?pk*tgt.p:0); }
+// 본 훈련(템포·인터벌 등) 구간의 실제 페이스: 랩이 있으면 랩, 없으면 km 스플릿에서 그 구간만
+function rdMainPace_(d, a){ if(!a||!d||d.type!=='point') return 0; const det=a.detail||{}, tgt=rdTarget_(d); if(!tgt) return 0;
+  const st=exLaps_(det, d); if(st){ const m=st.filter(x=>['I','T','M'].includes(x.t)); const km=m.reduce((x,y)=>x+y.km,0), sec=m.reduce((x,y)=>x+y.sec,0); if(km>=0.5) return sec/km; }
+  const sg=daySegs_(d), sp=det.splits||[]; if(!sp.length||!sg.length||sg.some(x=>x.rep||!x.m)) return 0;
+  let at=0, from=-1, to=-1; sg.forEach(x=>{ if(x.k!=='W'&&x.k!=='C'&&x.k!=='E'&&from<0){ from=Math.round(at/1000); to=Math.round((at+x.m)/1000); } at+=x.m; });
+  const part=sp.slice(from,to).map(x=>x[0]).filter(Boolean); return from>=0&&part.length?part.reduce((x,y)=>x+y,0)/part.length:0; }
 function rdDiffHtml_(d, a){ const tgt=rdTarget_(d), km=+(a?a.km:d.actKm)||0, sec=a?+(a.moveSec||a.sec)||0:durSec_(d), pace=km&&sec?sec/km:0, pk=+d.km||0, rows=[];
+  const ps=planSec_(d), pAvg=pk&&ps?ps/pk:0, mp=rdMainPace_(d,a), seg=d.type==='point'&&daySegs_(d).length>1;
   if(pk) rows.push(['거리',`${pk}km`,`${km.toFixed(1)}km`,km-pk,v=>`${v>0?'+':''}${v.toFixed(1)}km`,Math.abs(km-pk)<=pk*0.1]);
-  if(tgt&&pace) rows.push(['페이스',`${fmtP(tgt.p)}/km (${tgt.lab})`,`${fmtP(pace)}/km`,pace-tgt.p,v=>`${v>0?'+':''}${Math.round(v)}초 ${v>0?'느림':'빠름'}`,Math.abs(pace-tgt.p)<=(d.type==='point'?6:15)]);
-  if(pk&&tgt&&sec) rows.push(['시간',fmtDur_(pk*tgt.p),fmtDur_(sec),sec-pk*tgt.p,v=>`${v>0?'+':'−'}${fmtDur_(Math.abs(v))}`,Math.abs(sec-pk*tgt.p)<=pk*tgt.p*0.05]);
+  if(seg&&tgt&&mp) rows.push([tgt.lab+' 구간',`${fmtP(tgt.p)}/km`,`${fmtP(mp)}/km`,mp-tgt.p,v=>`${v>0?'+':''}${Math.round(v)}초 ${v>0?'느림':'빠름'}`,Math.abs(mp-tgt.p)<=6]);
+  if(pAvg&&pace) rows.push([seg?'전체 평균':'페이스',`${fmtP(pAvg)}/km${seg?'':` (${tgt?tgt.lab:''})`}`,`${fmtP(pace)}/km`,pace-pAvg,v=>`${v>0?'+':''}${Math.round(v)}초 ${v>0?'느림':'빠름'}`,Math.abs(pace-pAvg)<=(d.type==='point'&&!seg?6:15)]);
+  if(pk&&ps&&sec) rows.push(['시간',fmtDur_(ps),fmtDur_(sec),sec-ps,v=>`${v>0?'+':'−'}${fmtDur_(Math.abs(v))}`,Math.abs(sec-ps)<=ps*0.05]);
   if(!rows.length) return '';
   return `<table class="cc-t sm rd-diff"><thead><tr><th></th><th>계획</th><th>실제</th><th>변동</th></tr></thead><tbody>${rows.map(([l,p,x,v,f,ok])=>`<tr><td>${l}</td><td class="mono">${p}</td><td class="mono"><b>${x}</b></td><td class="mono ${ok?'ok':'off'}">${Math.abs(v)<0.05?'그대로':f(v)}</td></tr>`).join('')}</tbody></table>`; }
 function openDayDetail(wi,di){ const w=P.weeks[wi], d=w.days[di], dt=new Date(d.date), tgt=rdTarget_(d);
   const TN={easy:'조깅',point:'포인트',long:'롱런',race:'대회',rest:'휴식'};
   sheet(`<div class="sheet-h"><h3>${mdd(dt)} (${DOW[dow0(dt)]}) ${esc(d.title)}</h3><button class="x" type="button" id="sX" aria-label="닫기">✕</button></div>
-   <div class="rd-head">${d.type!=='rest'?`<span class="tag ${d.type}">${TN[d.type]||''}</span>`:''}${d.km?`<b class="mono">${d.km}km</b>`:''}${tgt?`<span class="mono">목표 ${fmtP(tgt.p)}/km · 시속 ${kmh(tgt.p)}</span>`:''}${d.km&&tgt?`<span class="mono">예상 ${fmtDur_(d.km*tgt.p)}</span>`:''}</div>
+   <div class="rd-head">${d.type!=='rest'?`<span class="tag ${d.type}">${TN[d.type]||''}</span>`:''}${d.km?`<b class="mono">${d.km}km</b>`:''}${tgt?`<span class="mono">목표 ${fmtP(tgt.p)}/km · 시속 ${kmh(tgt.p)}</span>`:''}${d.km&&tgt?`<span class="mono">예상 ${fmtDur_(planSec_(d))}</span>`:''}</div>
    ${d.desc?`<h4>훈련 내용</h4><div class="rd-desc">${esc(withKmh(paceTok_(d.desc)))}</div>`:''}
    ${segTable_(d)}
    ${d.type!=='rest'?`<details class="rd-act"${d.done?' open':''}><summary>${d.done?`실시 내용 · <b>${(+d.actKm||0).toFixed(1)}km${durSec_(d)?' '+fmtDur_(durSec_(d)):''}</b>${d.garminId?' ⌚':''}`:'아직 실시 안 함'}</summary><div id="rdAct">${d.done?rdDiffHtml_(d,null)+(d.note?`<div class="hint" style="margin:6px 0">${esc(d.note)}</div>`:'')+'<div class="hint">가민 기록 불러오는 중…</div>':'<div class="hint">완료 표시(✓)를 하거나 가민 러닝이 들어오면 계획 대비 변동이 여기 보여요.</div>'}</div></details>`:''}
