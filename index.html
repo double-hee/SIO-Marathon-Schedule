@@ -3905,7 +3905,8 @@ function openRaceFormForEdit(race){
   raceFormMode = 'edit';
   raceFormEditingId = race.id;
   document.getElementById('raceFormTitle').textContent = '대회 편집';
-  document.getElementById('rfAutoUrl').value = race.link || '';
+  { const y=String(toDateInputValue_(race.raceDate)||'').slice(0,4), n=String(race.raceName||'').trim();   // 편집: 대회명(+연도)으로 검색. 홈페이지는 단서로 같이 보냄
+    document.getElementById('rfAutoUrl').value = n ? (y && !/20\d{2}|\d{2}\s*년/.test(n) ? `${y} ${n}` : n) : (race.link || ''); }
   document.getElementById('rfName').value = race.raceName || '';
   document.getElementById('rfDate').value = toDateInputValue_(race.raceDate);
   fillRaceTimeInput_(race.time || '');
@@ -4000,6 +4001,7 @@ function normalizeAiResult_(d){
   };
 }
 
+function pageErrMsg_(e){ e=String(e||''); return /DNS|Address unavailable|주소를 찾을|not resolve/i.test(e) ? '홈페이지 주소를 찾을 수 없어요 (사이트가 없어졌거나 주소가 틀렸어요). 대회명으로 검색해 보세요' : (e||'페이지를 가져오지 못했어요'); }
 document.getElementById('rfAutoFillBtn').addEventListener('click', async ()=>{
   const input = document.getElementById('rfAutoUrl').value.trim();
   if(!input){ toast('대회명 또는 URL을 입력해주세요'); return; }
@@ -4016,22 +4018,29 @@ document.getElementById('rfAutoFillBtn').addEventListener('click', async ()=>{
   btn.disabled = true;
   btn.classList.add('btn-loading');
 
-  let res;
+  let res, viaName=false;
+  const nameQ=()=>{ const n=V('rfName'), y=V('rfDate').slice(0,4); return n ? (y && !/20\d{2}|\d{2}\s*년/.test(n) ? `${y} ${n}` : n) : ''; };
   if(isUrl){
     // 실제로 두 단계(페이지 가져오기 → AI 분석)를 순서대로 호출해서, 문구가 실제 진행 상황과 맞도록 함
     let stop = startDotsCycle_(btn, '📄 페이지 가져오는 중');
     const pageRes = await apiPost('fetchPageText', { user: state.user, url: input });
     stop();
     if(!pageRes.ok){
-      btn.classList.remove('btn-loading');
-      btn.disabled = false;
-      btn.querySelector('.btn-label').textContent = 'AI로 가져오기';
-      toast(pageRes.error||'페이지를 가져오지 못했어요');
-      return;
+      // 주소가 없거나(DNS 오류) 막힌 페이지면: 대회명으로 검색해서 이어감
+      const q=nameQ();
+      if(!q){
+        btn.classList.remove('btn-loading'); btn.disabled = false; btn.querySelector('.btn-label').textContent = 'AI로 가져오기';
+        toast(pageErrMsg_(pageRes.error)); return;
+      }
+      viaName=true;
+      stop = startDotsCycle_(btn, '🔍 대회명으로 검색하는 중');
+      res = await apiPost('fetchRaceInfoByName', { user: state.user, raceName: q, year: +V('rfDate').slice(0,4)||0, hints: hints+` · (주의: 홈페이지 ${input} 은 열리지 않음 — 주소가 바뀌었거나 없어졌을 수 있어. 지금 공식 주소를 찾아줘)` });
+      stop();
+    }else{
+      stop = startDotsCycle_(btn, '🤖 AI가 분석하는 중');
+      res = await apiPost('analyzeRaceText', { user: state.user, text: pageRes.text, hints });
+      stop();
     }
-    stop = startDotsCycle_(btn, '🤖 AI가 분석하는 중');
-    res = await apiPost('analyzeRaceText', { user: state.user, text: pageRes.text, hints });
-    stop();
   }else{
     // 구글 검색 그라운딩은 AI 호출 하나로 검색+정리가 한번에 일어나서 세부 단계를 알 수 없음 - 있지도 않은 단계를 지어내지 않고 하나의 문구로 표시
     const stop = startDotsCycle_(btn, '🔍 AI가 검색하는 중');
@@ -4043,6 +4052,7 @@ document.getElementById('rfAutoFillBtn').addEventListener('click', async ()=>{
   btn.disabled = false;
   btn.querySelector('.btn-label').textContent = 'AI로 가져오기';
   if(!res.ok){ toast(res.error||'정보를 가져오지 못했어요'); return; }
+  if(viaName) toast('홈페이지가 열리지 않아 대회명으로 검색했어요');
   if(res.yearMiss) toast(`${res.yearMiss}년 대회 날짜·신청 일정은 아직 못 찾았어요 (다른 해 정보는 넣지 않았어요)`);
 
   const d = normalizeAiResult_(res.data);
@@ -4055,7 +4065,7 @@ document.getElementById('rfAutoFillBtn').addEventListener('click', async ()=>{
   field('장소', mine.place, d.place, v=>document.getElementById('rfPlace').value=v);
   field('신청 방식', mine.applyType, d.applyType, v=>document.getElementById('rfApplyType').value=v);
   field('신청 사이트', mine.applyUrl, d.applyUrl, v=>document.getElementById('rfApplyUrl').value=v);
-  field('홈페이지', mine.link, isUrl?input:d.link, v=>document.getElementById('rfLink').value=v);
+  field('홈페이지', mine.link, (isUrl&&!viaName)?input:d.link, v=>document.getElementById('rfLink').value=v);
   field('종목', mine.events.join(', '), d.events.join(', '), ()=>{ document.getElementById('rfEventCount').value=d.events.length; renderEventSlots(d.events.length, d.events); },
     (a,b)=>a.split(', ').sort().join()===b.split(', ').sort().join());
   { const tz = d.tz || guessTz_({place: document.getElementById('rfPlace').value, raceName: document.getElementById('rfName').value}); if(tz) setRfTz_(sameAsSeoul_(tz, document.getElementById('rfDate').value) ? '' : tz); }
