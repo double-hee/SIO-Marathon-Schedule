@@ -102,6 +102,15 @@
   .elev-stats .up b{color:#1F8A5B;} .elev-stats .dn b{color:#2E6FD0;}
   .course-row{display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13.5px; padding:4px 0;}
   .course-row small{color:#a39d94; font-size:11.5px;}
+  .course-up{flex-wrap:wrap;}
+  .course-ai-btn{border-radius:999px; padding:6px 14px; white-space:nowrap;}
+  .course-imgs{display:flex; gap:8px; overflow-x:auto; margin:0 0 8px; padding-bottom:2px;}
+  .course-imgs[hidden]{display:none;}
+  .ci-item{position:relative; flex:0 0 auto; width:132px; border:1.5px solid #e0d9cd; border-radius:10px; overflow:hidden; background:#fff; text-decoration:none; color:#1B2A41;}
+  .ci-item img{display:block; width:100%; height:92px; object-fit:cover; background:#f3efe8;}
+  .ci-item .ci-pdf{display:flex; align-items:center; justify-content:center; height:92px; font-size:28px; background:#f3efe8;}
+  .ci-item span{display:block; padding:5px 7px; font-size:12px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .ci-del{position:absolute; top:4px; right:4px; width:24px; height:24px; border-radius:50%; border:0; background:rgba(27,42,65,.8); color:#fff; font-size:13px; line-height:24px; padding:0; cursor:pointer;}
   .course-admin{margin-bottom:10px; padding-bottom:10px; border-bottom:1px dashed #e0d9cd;}
   .course-up{display:flex; gap:8px; align-items:center; margin:6px 0 4px;}
   .course-up select{flex:1 1 auto; min-width:0; width:auto !important; max-width:60%; font:inherit; font-size:13px; padding:6px 8px; border-radius:8px; border:1.5px solid #d9d3c9; background:#fff;}
@@ -1880,11 +1889,13 @@
       <label>코스 지도 <span id="raceCourseInfo" style="font-weight:500; color:#a39d94;"></span></label>
       <div class="course-admin" id="raceCourseAdmin" style="display:none;">
         <div class="course-up"><select id="raceCourseEvent" aria-label="코스 종목"></select>
-        <label class="small-action-inline btn-info-text course-file-btn" id="raceCourseUploadBtn">코스 파일 올리기<input type="file" id="raceCourseInput" class="vh-file" multiple></label></div>
+        <label class="small-action-inline btn-info-text course-file-btn" id="raceCourseUploadBtn">코스 파일 올리기<input type="file" id="raceCourseInput" class="vh-file" multiple></label>
+        <button type="button" class="small-action-inline btn-info-text course-ai-btn" id="raceCourseAiBtn">🤖 AI로 코스 찾기</button></div>
         <div class="photo-hint">가민·스트라바·대회 홈페이지의 코스 파일(GPX·KML·TCX)을 올리면, 기록 보기에서 지도 위에 주자 추정 위치가 나와요. 여러 파일을 한 번에 골라도 돼요(안드로이드 파일 선택 화면에서는 첫 파일을 길게 누르면 여러 개를 고를 수 있어요). 종목은 "자동"이면 코스 길이로 골라요(42km→풀, 21km→하프). 같은 종목은 새 파일로 바뀌어요.</div>
         <div id="raceCoursePending"></div>
         <div id="raceCourseList"></div>
       </div>
+      <div class="course-imgs" id="raceCourseImgs" hidden></div>
       <div class="course-tabs" id="raceCourseTabs" hidden></div>
       <div class="course-map" id="raceCourseMap" hidden></div>
       <div class="scrub" id="raceScrubWrap" hidden><div class="scrub-line"><button type="button" class="scrub-step" data-step-for="raceScrub" data-dir="-1" aria-label="이전 주요 지점">−</button><div class="scrub-bar" data-for="raceScrub" role="slider" tabindex="0" aria-label="코스 위 거리" aria-valuemin="0" aria-valuenow="0"><div class="scrub-fill"></div><div class="scrub-thumb"></div></div><button type="button" class="scrub-step plus" data-step-for="raceScrub" data-dir="1" aria-label="다음 주요 지점">+</button></div><input type="range" id="raceScrub" min="0" max="100" step="1" value="0" hidden><div class="scrub-info" id="raceScrubInfo">막대를 좌우로 움직이면 그 거리의 위치가 지도에 나와요</div></div>
@@ -3699,6 +3710,7 @@ let raceFormEditingId = null;
 let rfEventSchedules = {}; // { '10K': {start,end,type}, ... } - AI가 채우거나 기존 대회에서 불러옴
 // 종목별 신청 기간이 같은지 (기본: 같음 → 한 번만 입력). null이면 지금 값으로 판단
 let rfSameSched = null;
+let rfCourseFound = null;   // 대회 AI 가져오기에서 같이 찾은 코스 링크 {files, images} — 저장하면 자동 등록
 const schedKey_=s=>[s&&s.start||'',s&&s.startTime||'',s&&s.end||'',s&&s.endTime||'',s&&s.note||''].join('|');
 function rfSchedSame_(evs){ const ks=[...new Set(evs.map(ev=>schedKey_(rfEventSchedules[ev])).filter(k=>k!=='||||'))]; return ks.length<=1; }
 
@@ -3878,7 +3890,7 @@ function openRaceFormForAdd(){
   document.getElementById('rfLink').value = '';
   document.getElementById('rfApplyUrl').value = '';
   document.getElementById('rfMemo').value = '';
-  rfEventSchedules = {}; rfSameSched = null;
+  rfEventSchedules = {}; rfSameSched = null; rfCourseFound = null;
   renderRfApplyStatusEditor_();
   open_('raceFormOverlay');
   requestAnimationFrame(()=>autoResizeTextarea(document.getElementById('rfMemo')));
@@ -3901,7 +3913,7 @@ function openRaceFormForEdit(race){
   document.getElementById('rfLink').value = race.link || '';
   document.getElementById('rfApplyUrl').value = race.applyUrl || '';
   document.getElementById('rfMemo').value = race.memo || '';
-  { const raw = race.schedLocal || race.eventSchedules; rfEventSchedules = (raw && typeof raw==='object') ? JSON.parse(JSON.stringify(raw)) : {}; rfSameSched = null; }   // 편집은 현지 시각 그대로
+  { const raw = race.schedLocal || race.eventSchedules; rfEventSchedules = (raw && typeof raw==='object') ? JSON.parse(JSON.stringify(raw)) : {}; rfSameSched = null; rfCourseFound = null; }   // 편집은 현지 시각 그대로
   renderRfApplyStatusEditor_();
   open_('raceFormOverlay');
   requestAnimationFrame(()=>autoResizeTextarea(document.getElementById('rfMemo')));
@@ -4029,6 +4041,7 @@ document.getElementById('rfAutoFillBtn').addEventListener('click', async ()=>{
   if(res.yearMiss) toast(`${res.yearMiss}년 대회 날짜·신청 일정은 아직 못 찾았어요 (다른 해 정보는 넣지 않았어요)`);
 
   const d = normalizeAiResult_(res.data);
+  { const cf=(res.data&&res.data.courseFiles)||[], ci=(res.data&&res.data.courseImages)||[]; rfCourseFound=(cf.length||ci.length) ? {files:cf, images:ci} : rfCourseFound; }
   const conflicts=[];   // [label, 내 값, AI 값, 바꾸는 함수]
   const field=(lab, cur, ai, set, same)=>{ if(!ai) return; if(!cur){ set(ai); return; } if(same?same(cur,ai):String(cur).trim()===String(ai).trim()) return; conflicts.push([lab, cur, ai, ()=>set(ai)]); };
   field('대회명', mine.raceName, d.raceName, v=>document.getElementById('rfName').value=v);
@@ -4071,6 +4084,7 @@ document.getElementById('rfAutoFillBtn').addEventListener('click', async ()=>{
     }
     if(missing()) note=' · 신청 정보 일부는 찾지 못했어요. 직접 채워 주세요';
   }
+  if(rfCourseFound) note+=' · 코스 링크도 찾았어요 (저장하면 코스 지도에 자동 등록)';
   toast('AI가 정보를 채웠어요 - 확인 후 저장해주세요'+note);
 });
 // 직접 입력한 값과 AI 결과가 다를 때: 항목마다 AI 값으로 바꿀지 고르게 함 (기본은 내 값 유지)
@@ -4534,9 +4548,10 @@ function renderRaceElev_(list, c){
   renderElevSvg_(document.getElementById('raceElevSvg'), g, [], {lf:40/360, rf:40/360}); renderElevStats_(document.getElementById('raceElevSvgStats'), g);
 }
 function renderRaceCourse_(race){
-  const list=sortedCourses_(coursesCached_(race.id)), admin=isAdmin_();
+  const list=sortedCourses_(coursesCached_(race.id)), admin=isAdmin_(), imgs=Array.isArray(race.courseImg)?race.courseImg:[];
   const field=document.getElementById('raceCourseField');
-  field.style.display = (admin || list.length) ? 'block' : 'none';
+  field.style.display = (admin || list.length || imgs.length) ? 'block' : 'none';
+  renderCourseImgs_(race, admin);
   document.getElementById('raceCourseAdmin').style.display = admin ? 'block' : 'none';
   document.getElementById('raceCourseInfo').textContent = list.length ? `${list.length}개` : '';
   document.getElementById('raceCourseList').innerHTML = admin ? list.map(c=>`<div class="course-row"><span>🗺 ${escapeHtml(courseLabel_(c))} · ${(c.distKm||0).toFixed(1)}km${c.name?` <small>${escapeHtml(c.name)}</small>`:''}</span><button type="button" class="small-action-inline btn-danger-text" data-course-del="${escapeHtml(c.id)}">삭제</button></div>`).join('') : '';
@@ -4569,6 +4584,74 @@ document.getElementById('raceCourseTabs').addEventListener('click', e=>{
   renderRaceElev_(list, list.find(c=>c.id===b.dataset.course));
   SCRUB_.raceScrub && setupScrub_('raceScrub', SCRUB_.raceScrub);
 });
+// 공식 코스 이미지·PDF (AI가 찾은 링크) — 눌러서 원본 열기, 관리자는 ✕로 지우기
+function renderCourseImgs_(race, admin){
+  const box=document.getElementById('raceCourseImgs'), imgs=Array.isArray(race.courseImg)?race.courseImg:[];
+  box.hidden=!imgs.length; if(!imgs.length){ box.innerHTML=''; return; }
+  box.innerHTML=imgs.map((x,i)=>{ const lab=`📄 공식 코스${x.event?' · '+eventLabel_(x.event):''}`;
+    return `<a class="ci-item" href="${escapeHtml(x.url)}" target="_blank" rel="noopener noreferrer">${x.kind==='pdf'?'<div class="ci-pdf">📄</div>':`<img src="${escapeHtml(x.url)}" alt="${escapeHtml(lab)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.outerHTML='<div class=&quot;ci-pdf&quot;>🗺</div>'">`}<span>${escapeHtml(lab.replace('📄 ',''))}${x.kind==='pdf'?' (PDF)':''} ↗</span>${admin?`<button type="button" class="ci-del" data-ci-del="${i}" aria-label="이 코스 이미지 지우기">✕</button>`:''}</a>`; }).join('');
+}
+document.getElementById('raceCourseImgs').addEventListener('click', async e=>{
+  const b=e.target.closest('[data-ci-del]'); const race=state.activeRace; if(!b || !race) return;
+  e.preventDefault(); e.stopPropagation();
+  const list=(race.courseImg||[]).filter((_,i)=>i!==+b.dataset.ciDel);
+  const res=await apiPost('setCourseImgs',{user:state.user, raceId:race.id, list});
+  if(!res || !res.ok){ toast((res&&res.error)||'지우지 못했어요'); return; }
+  race.courseImg=res.courseImg||[]; renderRaceCourse_(race); toast('코스 이미지를 지웠어요');
+});
+// 코스 파일 본문들 → 좌표 읽기·줄이기·종목 고르기·저장 (파일 올리기·AI 찾기 공용). items: [{name, text, event?}]
+async function importCourseTexts_(race, items, pick){
+  const done=[], fail=[], used={}, unknown=[]; pick=pick||'auto';
+  const evs=getEventOptionsForRace_(race);
+  for(let n=0;n<items.length;n++){
+    const f=items[n];
+    if(items.length>1) toast(`코스 저장 중... (${n+1}/${items.length})`);
+    let pts=[]; try{ pts=parseCourseFile_(f.text||''); }catch(_){}
+    if(pts.length<2){ fail.push(`${f.name}: 좌표 없음`); continue; }
+    const slim=simplifyCourse_(pts, 2000), it={raceId:race.id, name:f.name, slim, distKm:Math.round(courseLenKm_(pts)*100)/100, eleArr:fillEle_(slim)};
+    const hint=f.event && evs.find(ev=>normalizeEventKey_(ev)===normalizeEventKey_(f.event));
+    const hintOk=hint && Math.abs(it.distKm-eventDistanceKm_(normalizeEventKey_(hint)))/eventDistanceKm_(normalizeEventKey_(hint))<=0.15;
+    const event=pick!=='auto' ? pick : (hintOk ? hint : guessCourseEvent_(race, it.distKm));
+    if(!event){ unknown.push(it); continue; }
+    if(f.skipIfHas && (coursesCached_(race.id)||[]).some(c=>String(c.event||'')===String(event))){ continue; }   // 자동 등록은 이미 있는 종목 코스를 덮지 않음
+    const res=await saveCourseItem_(race, it, event);
+    if(!res.ok){ fail.push(`${f.name}: ${res.error||'저장 실패'}`); continue; }
+    if(used[event]) fail.push(`${used[event]}: 같은 종목(${eventLabel_(event)})이라 ${f.name}로 바뀜`);
+    used[event]=f.name; done.push(`${eventLabel_(event)} ${it.distKm.toFixed(1)}km`);
+  }
+  if(unknown.length){ COURSE_PENDING_=COURSE_PENDING_.filter(x=>x.raceId===race.id).concat(unknown); if(state.activeRace && state.activeRace.id===race.id) renderCoursePending_(race); }
+  return {done, fail, unknown};
+}
+function courseImportMsg_(r){
+  return [r.done.length?`코스 ${r.done.length}개 저장: ${r.done.join(', ')}`:'', r.unknown.length?`종목을 못 고른 파일 ${r.unknown.length}개: 아래에서 종목을 골라 주세요 (${r.unknown.map(x=>x.distKm.toFixed(1)+'km').join(', ')})`:'', r.fail.length?`확인 필요: ${r.fail.join(' / ')}`:''].filter(Boolean).join(' · ');
+}
+// 🤖 AI로 코스 찾기: 좌표 파일이 있으면 지도에 바로 등록, 없으면 공식 코스 이미지·PDF 링크를 저장
+document.getElementById('raceCourseAiBtn').addEventListener('click', async ()=>{
+  const race=state.activeRace, b=document.getElementById('raceCourseAiBtn'); if(!race || b.disabled) return;
+  b.disabled=true; const stop=startDotsCycle_(b, '🤖 코스 찾는 중');
+  let res; try{ res=await apiPost('findCourseAI',{user:state.user, raceId:race.id}); }catch(e){ res={ok:false,error:'연결 실패'}; }
+  stop('🤖 AI로 코스 찾기'); b.disabled=false;
+  if(!res || !res.ok){ toast((res&&res.error)||'코스를 찾지 못했어요'); return; }
+  if(Array.isArray(res.courseImg)) race.courseImg=res.courseImg;
+  const r=res.files&&res.files.length ? await importCourseTexts_(race, res.files) : {done:[],fail:[],unknown:[]};
+  if(state.activeRace && state.activeRace.id===race.id) renderRaceCourse_(race);
+  const nImg=(res.images||[]).length;
+  const msg=[courseImportMsg_(r), nImg?`공식 코스 이미지 ${nImg}개를 저장했어요`:''].filter(Boolean).join(' · ');
+  toast(msg || '공개된 코스 파일·이미지를 찾지 못했어요. 대회 홈페이지에서 파일을 받아 "코스 파일 올리기"로 올려 주세요');
+  if(r.unknown.length){ const bx=document.getElementById('raceCoursePending'); if(bx) bx.scrollIntoView({block:'nearest'}); }
+});
+// 대회 추가·수정 때 AI가 같이 찾아 둔 코스 링크 → 저장 후 뒤에서 자동 등록 (AI 다시 안 부름)
+async function autoImportCourse_(race, found){
+  if(!race || !found || !((found.files||[]).length || (found.images||[]).length)) return;
+  const res=await apiPost('importCourseLinks',{user:state.user, raceId:race.id, files:found.files||[], images:found.images||[]});
+  if(!res || !res.ok) return;
+  if(Array.isArray(res.courseImg)) race.courseImg=res.courseImg;
+  const r=(res.files||[]).length ? await importCourseTexts_(race, res.files.map(f=>({...f, skipIfHas:true}))) : {done:[],fail:[],unknown:[]};
+  if(state.activeRace && state.activeRace.id===race.id && document.getElementById('raceOverlay').classList.contains('show')) renderRaceCourse_(race);
+  const nImg=(res.images||[]).length;
+  const msg=[r.done.length?`🗺 코스 지도 자동 등록: ${r.done.join(', ')}`:'', nImg?`공식 코스 이미지 ${nImg}개 저장`:''].filter(Boolean).join(' · ');
+  if(msg) toast(msg);
+}
 // 코스 길이로 이 대회의 종목 고르기: 종목 거리와 15% 안쪽으로 가장 가까운 것, 없으면 "모든 종목"
 document.getElementById('raceCourseEvent').addEventListener('change', e=>{ if(state.activeRace) e.target.dataset.chosen=state.activeRace.id; });
 function guessCourseEvent_(race, km){
@@ -4611,24 +4694,11 @@ document.getElementById('raceCourseInput').addEventListener('change', async e=>{
   const files=[...(e.target.files||[])]; e.target.value=''; const race=state.activeRace; if(!files.length || !race) return;
   const pick=document.getElementById('raceCourseEvent').value, auto=(files.length>1 || pick==='auto');
   if(files.length>1 && pick!=='auto') toast('여러 파일은 종목을 길이로 자동으로 골라요');
-  const done=[], fail=[], used={}, unknown=[];
-  for(let n=0;n<files.length;n++){
-    const f=files[n];
-    toast(files.length>1 ? `코스 저장 중... (${n+1}/${files.length})` : '코스 저장 중...');
-    let pts=[]; try{ pts=parseCourseFile_(await f.text()); }catch(_){}
-    if(pts.length<2){ fail.push(`${f.name}: 좌표 없음`); continue; }
-    const slim=simplifyCourse_(pts, 2000), it={raceId:race.id, name:f.name, slim, distKm:Math.round(courseLenKm_(pts)*100)/100, eleArr:fillEle_(slim)};
-    const event=auto ? guessCourseEvent_(race, it.distKm) : pick;
-    if(!event){ unknown.push(it); continue; }                      // 자동으로 못 고름 → 아래 목록에서 직접 고르기
-    const res=await saveCourseItem_(race, it, event);
-    if(!res.ok){ fail.push(`${f.name}: ${res.error||'저장 실패'}`); continue; }
-    if(used[event]) fail.push(`${used[event]}: 같은 종목(${eventLabel_(event)})이라 ${f.name}로 바뀜`);
-    used[event]=f.name; done.push(`${eventLabel_(event)} ${it.distKm.toFixed(1)}km`);
-  }
-  if(unknown.length){ COURSE_PENDING_=COURSE_PENDING_.filter(x=>x.raceId===race.id).concat(unknown); renderCoursePending_(race); }
-  const msg=[done.length?`코스 ${done.length}개 저장: ${done.join(', ')}`:'', unknown.length?`종목을 못 고른 파일 ${unknown.length}개: 아래에서 종목을 골라 주세요 (${unknown.map(x=>x.distKm.toFixed(1)+'km').join(', ')})`:'', fail.length?`확인 필요: ${fail.join(' / ')}`:''].filter(Boolean);
-  toast(msg.join(' · ') || '저장한 코스가 없어요');
-  if(unknown.length){ const b=document.getElementById('raceCoursePending'); if(b) b.scrollIntoView({block:'nearest'}); }
+  if(files.length===1) toast('코스 저장 중...');
+  const items=[]; for(const f of files){ let text=''; try{ text=await f.text(); }catch(_){} items.push({name:f.name, text}); }
+  const r=await importCourseTexts_(race, items, auto?'auto':pick);
+  toast(courseImportMsg_(r) || '저장한 코스가 없어요');
+  if(r.unknown.length){ const b=document.getElementById('raceCoursePending'); if(b) b.scrollIntoView({block:'nearest'}); }
 });
 document.getElementById('raceCourseList').addEventListener('click', async e=>{
   const b=e.target.closest('[data-course-del]'); const race=state.activeRace; if(!b || !race) return;
@@ -5446,14 +5516,16 @@ document.getElementById('raceFormSubmit').addEventListener('click', async ()=>{
     if(!res.ok){ toast(res.error||'추가 실패'); return; }
     state.races.push(prepRace_(res.race, res.race.eventSchedules));
     close_('raceFormOverlay');
-    toast('대회가 추가되었습니다');
+    toast('대회가 추가되었습니다'+(rfCourseFound?' · 코스 지도는 뒤에서 등록 중이에요':''));
     renderMine(); renderRaces();
+    if(rfCourseFound){ const f=rfCourseFound; rfCourseFound=null; autoImportCourse_(res.race, f); }
   }else{
     const res = await apiPost('updateRaceFull', { user: state.user, raceId: raceFormEditingId, raceName, raceDate, time, place, applyType, applyUrl, tz, events, eventSchedules: rfEventSchedules, link, memo });
     btn.disabled = false; btn.textContent = '저장';
     if(!res.ok){ toast(res.error||'수정 실패'); return; }
     const idx = state.races.findIndex(r=>r.id===raceFormEditingId);
     prepRace_(res.race, res.race.eventSchedules);
+    if(!Array.isArray(res.race.courseImg) && idx>-1) res.race.courseImg = state.races[idx].courseImg || [];
     if(idx>-1) state.races[idx] = res.race;
     state.entries.forEach(e=>{ if(e.raceId===raceFormEditingId){ e.raceName = raceName; e.raceDate = raceDate; } });
     if(state.activeRace && state.activeRace.id===raceFormEditingId) state.activeRace = res.race;
@@ -5462,6 +5534,7 @@ document.getElementById('raceFormSubmit').addEventListener('click', async ()=>{
     renderMine(); renderRaces();
     if(document.getElementById('raceOverlay').classList.contains('show')) openRaceModal(raceFormEditingId);
     if(document.getElementById('recordOverlay').classList.contains('show') && state.activeRace) renderRaceInfoTab_(state.activeRace);
+    if(rfCourseFound){ const f=rfCourseFound; rfCourseFound=null; autoImportCourse_(res.race, f); }
   }
 });
 
