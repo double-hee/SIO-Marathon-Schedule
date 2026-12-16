@@ -3971,6 +3971,8 @@ document.getElementById('rfAutoFillBtn').addEventListener('click', async ()=>{
   const input = document.getElementById('rfAutoUrl').value.trim();
   if(!input){ toast('대회명 또는 URL을 입력해주세요'); return; }
   const isUrl = /^https?:\/\//i.test(input);
+  // 대회명에 연도를 쓰면(2027, 27년) 그 연도 대회만 찾음
+  const qYear = isUrl ? 0 : (()=>{ let m=input.match(/(?:^|\D)(20\d{2})(?:\D|$)/); if(m) return +m[1]; m=input.match(/(?:^|\D)(\d{2})\s*년/); return m?2000+(+m[1]):0; })();
 
   const btn = document.getElementById('rfAutoFillBtn');
   btn.disabled = true;
@@ -3995,7 +3997,7 @@ document.getElementById('rfAutoFillBtn').addEventListener('click', async ()=>{
   }else{
     // 구글 검색 그라운딩은 AI 호출 하나로 검색+정리가 한번에 일어나서 세부 단계를 알 수 없음 - 있지도 않은 단계를 지어내지 않고 하나의 문구로 표시
     const stop = startDotsCycle_(btn, '🔍 AI가 검색하는 중');
-    res = await apiPost('fetchRaceInfoByName', { user: state.user, raceName: input });
+    res = await apiPost('fetchRaceInfoByName', { user: state.user, raceName: input, year: qYear });
     stop();
   }
 
@@ -4003,6 +4005,7 @@ document.getElementById('rfAutoFillBtn').addEventListener('click', async ()=>{
   btn.disabled = false;
   btn.querySelector('.btn-label').textContent = 'AI로 가져오기';
   if(!res.ok){ toast(res.error||'정보를 가져오지 못했어요'); return; }
+  if(res.yearMiss) toast(`${res.yearMiss}년 대회 날짜·신청 일정은 아직 못 찾았어요 (다른 해 정보는 넣지 않았어요)`);
 
   const d = normalizeAiResult_(res.data);
   if(d.raceName) document.getElementById('rfName').value = d.raceName;
@@ -4029,7 +4032,7 @@ document.getElementById('rfAutoFillBtn').addEventListener('click', async ()=>{
   if(missing() && document.getElementById('rfName').value.trim()){
     btn.disabled = true; btn.classList.add('btn-loading');
     const stop2 = startDotsCycle_(btn, '📝 신청 정보 찾는 중');
-    const r2 = await apiPost('checkRaceApplicationStatus', { user: state.user, raceName: document.getElementById('rfName').value.trim(), link: document.getElementById('rfApplyUrl').value.trim() || document.getElementById('rfLink').value.trim(), events: collectEventSlotValues_() });
+    const r2 = await apiPost('checkRaceApplicationStatus', { user: state.user, year: qYear || +String(document.getElementById('rfDate').value||'').slice(0,4) || 0, raceName: document.getElementById('rfName').value.trim(), link: document.getElementById('rfApplyUrl').value.trim() || document.getElementById('rfLink').value.trim(), events: collectEventSlotValues_() });
     stop2(); btn.classList.remove('btn-loading'); btn.disabled = false; btn.querySelector('.btn-label').textContent = 'AI로 가져오기';
     if(r2 && r2.ok && r2.data){
       const a=r2.data;
@@ -6981,7 +6984,7 @@ async function handleCheckStatusClick_(editorElId, btnId){
   const stop = startDotsCycle_(btn, '🔍 AI가 검색하는 중');
 
   const events = getEventOptionsForRace_(race);
-  const res = await apiPost('checkRaceApplicationStatus', { user: state.user, raceName: race.raceName, link: race.applyUrl || race.link || '', events });
+  const res = await apiPost('checkRaceApplicationStatus', { user: state.user, year: +String(race.raceDate||'').slice(0,4)||0, raceName: race.raceName, link: race.applyUrl || race.link || '', events });
 
   stop('🔍 AI로 조회해서 채우기');
   btn.classList.remove('btn-loading');
