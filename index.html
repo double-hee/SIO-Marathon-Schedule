@@ -2783,7 +2783,7 @@ function enterApp(){ setTimeout(()=>{ try{ trackVisit_(); }catch(e){} },0);
   CLOCK_SIG_=clockSig_();
   restoreLastPos_();
   setTimeout(applyDeepLink_, 0);
-  syncInterests_(); refreshPushToken_(); updateAlertBtn_();
+  syncInterests_(); refreshPushToken_(); updateAlertBtn_(); setTimeout(pushRecheck_, 1500);
 }
 
 function updateAdminUI(){
@@ -5083,7 +5083,31 @@ function raceSiteUrl_(r){ const m=String((r&&(r.applyUrl||r.link))||'').match(/h
 // ----- 폰 알림 (Firebase Cloud Messaging) -----
 const PUSH_LS_='sio-push';
 const pushLocal_=()=>{ try{ return JSON.parse(localStorage.getItem(PUSH_LS_)||'null'); }catch(e){ return null; } };
-function pushOn_(){ const s=pushLocal_(); return !!(s && s.token && ('Notification' in window) && Notification.permission==='granted'); }
+// 알림 권한: 앱을 열거나 돌아온 순간 폰이 '미정(default)'으로 잠깐 잘못 알려 주는 경우가 있어,
+// 서비스워커의 푸시 권한(pushManager.permissionState)으로 다시 확인한 값(PUSH_PERM_)을 씀. 확인 전에는 켜 둔 기기면 켜진 걸로 봄
+let PUSH_PERM_=null;
+const pushCtx_=()=>((window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone===true)?'app':'web';
+function pushPermNow_(){ if(!('Notification' in window)) return 'unsupported'; const n=Notification.permission; if(n==='granted'||n==='denied') return n; return PUSH_PERM_==null && pushLocal_() ? 'granted' : (PUSH_PERM_==='prompt'?'default':(PUSH_PERM_||n)); }
+async function pushPermCheck_(){ let st=null;
+  try{ const reg=await navigator.serviceWorker.getRegistration(); if(reg && reg.pushManager && reg.pushManager.permissionState) st=await reg.pushManager.permissionState({userVisibleOnly:true}); }catch(e){}
+  if(!st && navigator.permissions){ try{ st=(await navigator.permissions.query({name:'notifications'})).state; }catch(e){} }
+  if(!st && 'Notification' in window) st=Notification.permission;
+  PUSH_PERM_ = st==='granted'||st==='denied' ? st : 'prompt'; return PUSH_PERM_; }
+function pushOn_(){ const s=pushLocal_(); return !!(s && s.token && ('Notification' in window) && pushPermNow_()==='granted'); }
+// 권한은 있는데 이 기기 등록(토큰)이 없거나 사라졌으면 조용히 다시 등록 — 안내 띠를 띄우지 않고 고침
+let PUSH_HEAL_AT_=0;
+async function pushSelfHeal_(){ if(!state.user || Date.now()-PUSH_HEAL_AT_<60000) return; PUSH_HEAL_AT_=Date.now();
+  let want=null; try{ want=localStorage.getItem(PUSH_WANT_); }catch(e){} if(want==='0') return;
+  if(pushEnv_()!=='ok') return; const perm=await pushPermCheck_(); if(perm!=='granted'){ updateAlertBtn_(); return; }
+  const s=pushLocal_(); let sub=null; try{ const reg=await navigator.serviceWorker.ready; sub=await reg.pushManager.getSubscription(); }catch(e){}
+  if(s && s.token && sub && s.name===state.user){ updateAlertBtn_(); return; }
+  if(!s && want!=='1') { updateAlertBtn_(); return; }   // 한 번도 켠 적 없는 기기는 그대로
+  try{ const cfg=await pushCfg_(); if(!cfg.enabled) return; const token=await pushToken_(cfg); if(!token) return;
+    const r=await apiPost('savePushToken',{name:state.user, token, ua:navigator.userAgent});
+    if(r&&r.ok){ localStorage.setItem(PUSH_LS_, JSON.stringify({token, name:state.user, day:ymdLocal_(new Date()), ctx:pushCtx_()})); localStorage.setItem(PUSH_WANT_,'1'); }
+  }catch(e){}
+  updateAlertBtn_(); }
+if(navigator.permissions){ navigator.permissions.query({name:'notifications'}).then(ps=>{ ps.onchange=()=>{ PUSH_PERM_=null; pushPermCheck_().then(()=>updateAlertBtn_()); }; }).catch(()=>{}); }
 let PUSH_CFG_=null;
 async function pushCfg_(){
   if(PUSH_CFG_) return PUSH_CFG_;
@@ -5125,9 +5149,9 @@ async function enablePush_(){
   if(!token) throw new Error('토큰 없음');
   const res=await apiPost('savePushToken',{name:state.user, token, ua:navigator.userAgent});
   if(!res || !res.ok) throw new Error((res&&res.error)||'저장 실패');
-  try{ localStorage.setItem(PUSH_LS_, JSON.stringify({token, name:state.user, day:ymdLocal_(new Date())})); }catch(e){}
+  try{ localStorage.setItem(PUSH_LS_, JSON.stringify({token, name:state.user, day:ymdLocal_(new Date()), ctx:pushCtx_()})); }catch(e){}
   try{ localStorage.setItem(PUSH_WANT_,'1'); }catch(e){}
-  toast('이 기기에서 신청 알림을 받아요');
+  PUSH_PERM_='granted'; toast('이 기기에서 신청 알림을 받아요');
 }
 async function disablePush_(){
   const s=pushLocal_();
@@ -5147,10 +5171,11 @@ async function refreshPushToken_(){
     const cfg=await pushCfg_(); if(!cfg.enabled) return;
     const token=await pushToken_(cfg); if(!token) return;
     const r=await apiPost('savePushToken',{name:state.user, token, ua:navigator.userAgent});
-    if(r && r.ok) localStorage.setItem(PUSH_LS_, JSON.stringify({token, name:state.user, day:ymdLocal_(new Date())}));
+    if(r && r.ok) localStorage.setItem(PUSH_LS_, JSON.stringify({token, name:state.user, day:ymdLocal_(new Date()), ctx:s.ctx||pushCtx_()}));
   }catch(e){}
 }
 function updateAlertBtn_(){ const b=document.getElementById('alertBtn'); if(b) b.classList.toggle('on', pushOn_()); renderPushLost_(); }
+function pushRecheck_(){ PUSH_PERM_=null; pushPermCheck_().then(()=>{ updateAlertBtn_(); pushSelfHeal_(); }); }
 // 켜 두었던 알림이 꺼졌는지: 폰·크롬이 권한을 거둬 갔거나, 앱 저장 데이터가 지워진 경우 (직접 끈 경우는 제외)
 const PUSH_WANT_='sio-push-want';
 function pushLostState_(){
@@ -5159,8 +5184,11 @@ function pushLostState_(){
   let want=null; try{ want=localStorage.getItem(PUSH_WANT_); }catch(e){}
   if(want==='0') return '';
   const had = want==='1' || !!pushLocal_();
-  if(had) return Notification.permission==='denied' ? 'denied' : 'off';
-  if(Notification.permission==='granted') return 'off';   // 저장 데이터만 지워지고 권한은 남은 경우
+  if(PUSH_PERM_==null) return '';   // 아직 확인 전 (앱을 막 연 순간) — 확인한 뒤에만 판단
+  const perm=pushPermNow_(), s=pushLocal_();
+  if(perm==='granted') return '';   // 권한이 있으면 등록은 조용히 다시 함 (pushSelfHeal_)
+  if(s && s.ctx && s.ctx!==pushCtx_() && perm!=='denied') return '';   // 홈 화면 앱에서 켰는데 지금은 브라우저·다른 앱 안에서 연 경우: 여기선 판단하지 않음
+  if(had) return perm==='denied' ? 'denied' : 'off';
   return '';
 }
 // 앱을 막 열거나 돌아온 순간엔 폰이 알림 권한을 잠깐 '미정'으로 알려 주는 경우가 있어, 2초 뒤에도 꺼져 있을 때만 안내
@@ -5188,7 +5216,7 @@ document.addEventListener('click', async e=>{
   try{ await enablePush_(); }catch(err){ toast('알림을 켜지 못했어요: '+(err.message||err)); }
   updateAlertBtn_();
 });
-document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && state.user) updateAlertBtn_(); });
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && state.user){ updateAlertBtn_(); setTimeout(pushRecheck_, 1500); } });
 // 반복 설정 요약: 예) 10분 전 · 7분 전 · 4분 전
 function repeatTimesText_(pf){
   const out=[]; for(let i=0;i<(pf.count||3);i++){ const off=pf.before-i*pf.every; out.push(off>0 ? (off>=60&&off%60===0? off/60+'시간 전' : off+'분 전') : off===0 ? '정각' : (-off)+'분 후'); }
