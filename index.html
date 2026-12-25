@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SIO 대회 현황 — 새 주소로 이동</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon-192.png">
+<script>
+// SIO 대회 현황은 https://sio-crew.github.io/ 로 옮겼어요.
+// 이 기기에 저장된 앱 데이터(로그인·설정·훈련 계획 등)는 처음 한 번만 # 뒤에 담아 새 주소로 넘김 (# 뒤 내용은 서버로 가지 않음)
+(function(){
+  var NEW='https://sio-crew.github.io/', q=location.search||'', h=location.hash||'', mig='';
+  try{
+    if(!localStorage.getItem('sio-moved-to-crew')){
+      var ok=/^(sio[-_]|pace_calc_state)/, skip=/^(sio-push$|sio-push-diag$|sio_data_cache_v1$|sio-course-|sio-site-res-|sio-auto-res-|sio-rtrt-stash-)/, d={}, n=0;
+      for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(ok.test(k)&&!skip.test(k)){ d[k]=localStorage.getItem(k); n++; } }
+      if(n){ var j=JSON.stringify(d), u8=new TextEncoder().encode(j);
+        if(u8.length<1500000){ var bin=''; for(var x=0;x<u8.length;x+=8192) bin+=String.fromCharCode.apply(null, u8.subarray(x,x+8192));
+          mig='#mig='+btoa(bin).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')+(h?'&h='+encodeURIComponent(h):''); } }
+      localStorage.setItem('sio-moved-to-crew', String(Date.now()));
+    }
+  }catch(e){}
+  location.replace(NEW+q+(mig||h));
+})();
+</script>
+<style>body{font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;background:#F6F3EE;color:#1B2A41;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;text-align:center;padding:24px}a{color:#C8462B;font-weight:700}</style>
+</head>
+<body>
+<div><img src="icon-192.png" width="72" height="72" alt="" style="border-radius:16px"><h2>새 주소로 이동하고 있어요</h2><p>SIO 대회 현황은 이제 <a href="https://sio-crew.github.io/">sio-crew.github.io</a> 에서 열려요.</p></div>
+</body>
+</html>
